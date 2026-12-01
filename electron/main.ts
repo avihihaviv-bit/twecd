@@ -25,6 +25,8 @@ import { runBufferbloat } from './services/bufferbloat';
 import { parseBar1TotalMB, rebarEnabled } from './services/nvidiaParse';
 import { xmpActive } from './services/winProbe';
 import { isWin, run } from './services/exec';
+import { benchConditions, launchArgsReport, stabilityReport } from './services/perfAudit';
+import { DEFAULT_GOALS } from '../shared/perf';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +45,7 @@ const DEFAULT_SETTINGS: Settings = {
   expKeep: [],
   recordMatches: false,
   autoProfileChosen: false,
+  goals: DEFAULT_GOALS,
   settingsVersion: 2,
   netTargets: [
     { label: 'Cloudflare DNS', host: '1.1.1.1' },
@@ -273,6 +276,8 @@ function registerIpc() {
     busy.net = true;
     try { return await runBufferbloat((phase, pct) => e.sender.send(IPC.bufferbloatProgress, { phase, pct })); } finally { busy.net = false; }
   });
+  handle(IPC.stability, null, () => stabilityReport(30));
+  handle(IPC.launchArgs, null, () => launchArgsReport());
   handle(IPC.biosReport, null, async (): Promise<BiosReport> => {
     if (!staticInfo) staticInfo = await collectStaticInfo(app.getVersion(), hub.gpu, pmPath());
     const pi = staticInfo.platformInfo; const mod = staticInfo.ram.modules[0];
@@ -294,6 +299,7 @@ function registerIpc() {
     busy.bench = true;
     try {
       const r = await runBenchmark(req, hub, (p) => e.sender.send(IPC.benchProgress, p));
+      r.conditions = await benchConditions({ driver: staticInfo?.gpu.driver ?? null, displayHz: staticInfo?.display?.currentHz ?? null, admin: staticInfo?.isAdmin ?? null }).catch(() => null);
       const s = benchStore.read(); s.results.unshift(r); s.results = s.results.slice(0, 50); benchStore.write(s);
       return r;
     } finally { busy.bench = false; }

@@ -24,6 +24,11 @@ export const SettingsSchema = z.object({
   autoLock: z.boolean().optional(),
   autoLockTarget: z.number().int().min(60).max(1000).optional(),
   autoBoostApps: z.array(z.string().max(80)).max(60).optional(),
+  goals: z.array(z.object({
+    id: z.string().min(1).max(40), label: z.string().min(1).max(80),
+    scenario: z.enum(['creative-freebuild', 'build-fight', '1v1', 'reload', 'battle-royale', 'other']),
+    kind: z.enum(['avg', 'peak']), target: z.number().int().min(30).max(2000), stable: z.boolean(),
+  }).strict()).max(8).optional(),
 }).strict();
 export const VisibleSchema = z.boolean();
 /** 0 = unlimited, otherwise 30..1000 FPS */

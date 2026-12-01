@@ -5,6 +5,7 @@ import { api, fmt } from '../lib/api';
 import { useApp } from '../lib/store';
 import { Badge, Card, PageHeader, Stat } from '../components/ui';
 import Hardware from './Hardware';
+import { StabilityCard } from '../components/PerfAudit';
 import Ram from './Ram';
 
 export default function Diagnostics({ onAutoBoost }: { onAutoBoost: () => void }) {
@@ -15,6 +16,7 @@ export default function Diagnostics({ onAutoBoost }: { onAutoBoost: () => void }
   return (
     <div className="animate-fadeUp">
       <PageHeader title="SYSTEM DIAGNOSTICS" subtitle="Every value is read from Windows performance counters, the NVIDIA driver, or HWiNFO when it is running. Anything that cannot be read is shown as Unavailable, never estimated." />
+      <StabilityCard />
       <Card title="HWiNFO sensors (CPU package temperature, power, limits)" right={sensors?.length ? <Badge tone="good">CONNECTED · {sensors.length} SENSORS</Badge> : <Badge tone="muted">NOT CONNECTED</Badge>}>
         {sensors?.length ? (
           <>

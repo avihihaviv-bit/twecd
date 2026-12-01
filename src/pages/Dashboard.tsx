@@ -10,6 +10,7 @@ import { LogoMark } from '../components/Logo';
 import { FindingGrid } from '../components/Report';
 import { AutoModeCard } from '../components/AutoModeCard';
 import { LockBanner } from '../components/LockBanner';
+import { GoalsCard } from '../components/PerfAudit';
 
 const STEP_LABELS: [ScanStep['id'], string][] = [
   ['cpu', 'Scan CPU'], ['gpu', 'Scan GPU & display'], ['vram', 'Scan VRAM'], ['ram', 'Scan RAM'], ['processes', 'Scan background apps'],
@@ -142,6 +143,7 @@ export default function Dashboard({ onLaunch, onBenchmark, onLab }: { onLaunch: 
         </div>
       </section>
 
+      <GoalsCard onBenchmark={onBenchmark} />
       <LockBanner />
       <AutoModeCard />
       <button onClick={onLab} className="flex w-full items-center gap-3 rounded-2xl border border-purple/30 bg-purple/[0.05] px-5 py-3 text-left text-sm transition-colors hover:border-purple/60">

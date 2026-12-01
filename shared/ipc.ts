@@ -45,6 +45,8 @@ export const IPC = {
   bufferbloat: 'net:bufferbloat',
   bufferbloatProgress: 'net:bufferbloat-progress',
   biosReport: 'sys:bios',
+  stability: 'sys:stability',
+  launchArgs: 'fn:launch-args',
   benchRun: 'bench:run',
   benchProgress: 'bench:progress',
   benchList: 'bench:list',

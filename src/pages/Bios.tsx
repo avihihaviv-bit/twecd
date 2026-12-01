@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, HelpCircle, XCircle } from '
 import type { BiosReport } from '../../shared/types';
 import { api } from '../lib/api';
 import { Badge, Card, PageHeader } from '../components/ui';
+import { StabilityCard } from '../components/PerfAudit';
 
 type St = 'ok' | 'action' | 'unknown';
 const Icon = ({ s }: { s: St }) => (s === 'ok' ? <CheckCircle2 size={20} className="text-neon" /> : s === 'action' ? <XCircle size={20} className="text-purple" /> : <HelpCircle size={20} className="text-muted" />);
@@ -79,6 +80,7 @@ export default function Bios() {
         ))}
       </div>
       {r && !isGigabyteB760 && <div className="mb-6 flex items-center gap-2 rounded-xl border border-warn/40 bg-warn/[0.06] p-3 text-sm text-warn"><AlertTriangle size={16} /> Windows does not report a Gigabyte B760 board{r.board ? ` (it reports "${r.board}")` : ''}. Menu names below are for Gigabyte B760; use your board's manual if it differs.</div>}
+      <StabilityCard />
       <div className="space-y-4">
         {items.map((it) => (
           <Card key={it.title} title={<span className="flex items-center gap-2"><Icon s={it.state} />{it.title}</span>} right={it.state === 'ok' ? <Badge tone="good">OK</Badge> : it.state === 'action' ? <Badge tone="warn">ACTION</Badge> : <Badge tone="muted">CHECK IN BIOS</Badge>}>

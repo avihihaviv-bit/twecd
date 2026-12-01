@@ -222,7 +222,18 @@ export interface BenchmarkResult {
   avgFps: number | null; low1: number | null; frameTimeStdMs: number | null; stabilityScore: number | null;
   avgCpu: number; avgGpu: number | null; avgRamMB: number; avgVramMB: number | null;
   pingAvg: number | null; packetLossPct: number | null; pingHost: string; notes: string[];
+  conditions?: BenchConditions | null;
 }
+/** Test conditions recorded with every benchmark, so before/after comparisons are fair. */
+export interface BenchConditions { nvidiaDriver: string | null; fortniteBuild: string | null; powerPlan: string | null; fortniteProfile: string | null; frameCap: number | null; displayHz: number | null; admin: boolean | null }
+
+export type GoalKind = 'avg' | 'peak';
+export interface FpsGoal { id: string; label: string; scenario: BenchScenario; kind: GoalKind; target: number; stable: boolean }
+export interface GoalEval { goal: FpsGoal; status: 'met' | 'close' | 'not-met' | 'no-data'; measured: number | null; low1: number | null; stableOk: boolean | null; pct: number | null; run: { id: string; ts: number; label: string } | null; limiter: string; detail: string }
+
+export interface StabilityReport { available: boolean; days: number; whea: { count: number; last: number | null }; fortniteCrashes: { count: number; last: number | null }; unexpectedShutdowns: { count: number; last: number | null }; verdict: 'ok' | 'warn' | 'bad' | 'unknown'; message: string }
+export interface LaunchArg { arg: string; status: 'harmful' | 'obsolete' | 'ok' | 'unknown'; why: string }
+export interface LaunchArgsReport { found: boolean; path: string | null; raw: string; args: LaunchArg[]; message: string }
 export interface BenchmarkProgress { elapsedSec: number; durationSec: number }
 
 export interface Settings {
@@ -242,6 +253,7 @@ export interface Settings {
   expKeep: ExpId[]; // proven software experiments re-applied on every Fortnite launch
   recordMatches: boolean; // PresentMon capture during normal play (off by default: it costs CPU)
   autoProfileChosen: boolean; // false = the user never picked a profile, so Auto Mode keeps their own settings
+  goals: FpsGoal[]; // the user's FPS targets: compared only against real benchmarks
   settingsVersion: number;
 }
 

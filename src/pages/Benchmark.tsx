@@ -6,6 +6,8 @@ import { api, errMsg, fmt } from '../lib/api';
 import { useApp } from '../lib/store';
 import { Badge, Card, Empty, PageHeader } from '../components/ui';
 import { LoadProfiles } from '../components/Report';
+import { GoalsCard } from '../components/PerfAudit';
+import { conditionsDiff } from '../../shared/perf';
 
 type Row = { k: string; get: (r: BenchmarkResult) => number | null; d: number; unit: string; higherBetter: boolean };
 const ROWS: Row[] = [
@@ -57,6 +59,7 @@ export default function Benchmark({ embedded }: { embedded?: boolean }) {
       {embedded ? <h2 className="mb-4 font-display text-xl font-bold tracking-[0.08em] text-white">BENCHMARK & PROFILE COMPARISON</h2>
         : <PageHeader title="BENCHMARK" subtitle="Records real measurements for a fixed time." />}
       <p className="-mt-2 mb-5 max-w-4xl text-sm text-muted">For a fair comparison use the same Fortnite map and route (a Creative map is ideal), the same time of day, and Fortnite already loaded. TWECD shows the raw difference and never adjusts it. Each run records which Fortnite profile was active.</p>
+      {!embedded && <GoalsCard />}
       <div className="grid grid-cols-[380px_1fr] gap-6">
         <Card title="Run">
           <ol className="mb-4 space-y-1 text-sm text-[#cfc3e3]">
@@ -105,6 +108,7 @@ export default function Benchmark({ embedded }: { embedded?: boolean }) {
                 })}</tbody>
               </table>
               {A.fortniteRunning !== B.fortniteRunning && <div className="mt-3 text-xs text-warn">These two runs were not made under comparable conditions (Fortnite running in only one of them).</div>}
+              <Fairness a={A} b={B} />
             </>
           )}
         </Card>
@@ -148,5 +152,19 @@ function Winner({ list }: { list: BenchmarkResult[] }) {
         ))}</div>
       )}
     </Card>
+  );
+}
+
+/** Warns when A and B differ in something other than the change being tested. */
+function Fairness({ a, b }: { a: BenchmarkResult; b: BenchmarkResult }) {
+  const d = conditionsDiff(a, b);
+  if (!a.conditions || !b.conditions) return <div className="mt-3 text-xs text-muted">Test conditions (driver, Fortnite version, power plan, profile) are recorded from v1.12.0 on; older runs cannot be checked for fairness.</div>;
+  if (d.fair && d.changes.length === 0) return <div className="mt-3 text-xs text-neon2">Fair comparison: same scenario, NVIDIA driver, Fortnite version, power plan and Fortnite settings.</div>;
+  return (
+    <div className={`mt-3 rounded-xl border p-3 text-xs ${d.fair ? 'border-purple/40 bg-purple/[0.05] text-[#d9c6f5]' : 'border-bad/40 bg-bad/[0.05] text-[#f3c2c2]'}`}>
+      <b className={d.fair ? 'text-white' : 'text-bad'}>{d.fair ? (d.changes.length === 1 ? 'One variable changed (good):' : `${d.changes.length} variables changed: the difference cannot be credited to one of them.`) : 'NOT A FAIR COMPARISON:'}</b>
+      {d.scenarioDiffers && <div>Different scenarios: compare runs of the same map and route only.</div>}
+      {d.changes.map((c) => <div key={c.field}>{c.field}: <span className="num">{c.a}</span> → <span className="num">{c.b}</span>{c.external ? ' (not a TWECD change: a driver or game update changes FPS by itself)' : ''}</div>)}
+    </div>
   );
 }

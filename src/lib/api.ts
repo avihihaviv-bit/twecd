@@ -1,4 +1,4 @@
-import type {
+import type { LaunchArgsReport, StabilityReport,
   ApplyItemResult, ApplyRequest, ApplyResult, BenchmarkProgress, BenchmarkRequest, BenchmarkResult, ChangeLogEntry,
   FortniteConfigReport, LiveMetrics, NetContext, NetProgress, NetTestRequest, NetTestResult, ProcessInfo, ScanResult,
   ScanStep, SessionSummary, Settings, StaticInfo, OptimizationId, AutoModeStatus, RegionResult, PingKiller, OptStatus, AdapterInfo, HwSensor, BufferbloatResult, BiosReport, RestorableItem, FortniteProfileId, FortniteProfileInfo, UpdateStatus,
@@ -53,6 +53,8 @@ export interface TwecdApi {
   bufferbloat(): Promise<BufferbloatResult>;
   onBufferbloatProgress(cb: (p: { phase: string; pct: number }) => void): Off;
   biosReport(): Promise<BiosReport>;
+  stability(): Promise<StabilityReport>;
+  launchArgs(): Promise<LaunchArgsReport>;
   benchRun(req: BenchmarkRequest): Promise<BenchmarkResult>;
   onBenchProgress(cb: (p: BenchmarkProgress) => void): Off;
   benchList(): Promise<BenchmarkResult[]>;
