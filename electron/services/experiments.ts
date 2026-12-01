@@ -1,4 +1,5 @@
-import type { BenchmarkResult, CpuTopology, ExpDef, ExpId, ExpProgress, ExpRun, ExpState, ExpVerdict } from '../../shared/types';
+import type { ApplyItemResult, ApplyRequest, ApplyResult, BenchmarkResult, CpuTopology, ExpDef, ExpId, ExpProgress, ExpRun, ExpState, ExpVerdict, OptimizationId, RestorableItem, RevertExpId } from '../../shared/types';
+import { TITLES } from './optimizer';
 import { isWin, run } from './exec';
 import type { MonitorHub } from './monitor';
 import { runBenchmark } from './benchmark';
@@ -45,6 +46,54 @@ export const EXPERIMENTS: ExpDef[] = [
     applyStep: 'Restart > DEL > F2 > Tweaker > Advanced CPU Settings > Hyper-Threading Technology: Disabled. F10 save. Open TWECD and Fortnite, same spot, run phase B.', revertStep: 'Same menu: Hyper-Threading Technology back to Enabled.',
   },
 ];
+
+// ---------- Regression Finder: did one of TWECD's own changes cost FPS on this PC? ----------
+/** Changes that take effect while Fortnite keeps running: TWECD flips them back and forth itself. */
+export const LIVE_REVERT: OptimizationId[] = ['power-plan-high', 'game-mode-on', 'game-capture-off', 'background-recording-off', 'fortnite-power-throttling-off', 'usb-selective-suspend-off', 'pcie-aspm-off', 'pointer-precision-off', 'delivery-optimization-p2p-off'];
+/** Changes that only take effect after a restart: TWECD restores them, the user restarts, then measures. */
+export const RESTART_REVERT: Partial<Record<OptimizationId, { before: string; after: string }>> = {
+  'fortnite-max-fps': { before: 'Close Fortnite completely first (Fortnite must be closed to restore its settings file).', after: 'Start Fortnite again, go back to the same empty 1v1 spot, then click Phase B again.' },
+  'fortnite-gpu-preference': { before: 'Nothing to do before.', after: 'Close and restart Fortnite (it reads this at launch), go back to the same spot, then click Phase B again.' },
+  'windowed-optimizations-on': { before: 'Nothing to do before.', after: 'Close and restart Fortnite (it reads this at launch), go back to the same spot, then click Phase B again.' },
+  'hags-on': { before: 'Nothing to do before.', after: 'Restart the PC (HAGS changes only after a restart), open TWECD and Fortnite, same spot, then click Phase B again.' },
+  'visual-effects-performance': { before: 'Nothing to do before.', after: 'Sign out of Windows and back in, open TWECD and Fortnite, same spot, then click Phase B again.' },
+};
+export const isRevertId = (id: ExpId): id is RevertExpId => id.startsWith('revert:');
+const revertTarget = (id: RevertExpId): OptimizationId | 'all' => id.slice('revert:'.length) as OptimizationId | 'all';
+const revertable = (id: OptimizationId) => LIVE_REVERT.includes(id) || id in RESTART_REVERT;
+
+export function revertDef(id: RevertExpId): ExpDef {
+  const t = revertTarget(id);
+  if (t === 'all') return {
+    id, revert: true, name: 'All live TWECD Windows changes at once', kind: 'software', risk: 'none', restart: false,
+    what: 'Fastest first check: A = with every live TWECD Windows change, B = all of them back to your original values. If B is clearly faster, test them one by one below to find the one that costs FPS.',
+    applyStep: 'TWECD restores your original values automatically.', revertStep: 'If B is not faster, TWECD re-applies its changes automatically.',
+  };
+  const r = RESTART_REVERT[t];
+  return {
+    id, revert: true, name: `Without: ${TITLES[t]}`, kind: r ? 'guided' : 'software', risk: 'none', restart: !!r,
+    what: `Did this TWECD change lower FPS on YOUR PC? A = with it (as it is now), B = your original value. If B is clearly faster, it stays undone.`,
+    applyStep: r ? `${r.before} Click Phase B: TWECD restores your original value. ${r.after}` : 'TWECD restores your original value automatically.',
+    revertStep: r ? 'If it was not the cause, re-apply it any time from the Windows Optimization or Fortnite page.' : 'If it was not the cause, TWECD re-applies it automatically.',
+  };
+}
+
+/** Revert experiments for everything TWECD currently has applied (plus any with saved results). */
+export function revertExperiments(restorable: RestorableItem[], withState: ExpId[] = []): ExpDef[] {
+  const ids = new Set<OptimizationId>(restorable.map((r) => r.id).filter(revertable));
+  for (const e of withState) if (isRevertId(e)) { const t = revertTarget(e); if (t !== 'all' && revertable(t)) ids.add(t); }
+  const out: ExpDef[] = [];
+  if ([...ids].some((i) => LIVE_REVERT.includes(i)) || withState.includes('revert:all')) out.push(revertDef('revert:all'));
+  const order = [...LIVE_REVERT, ...(Object.keys(RESTART_REVERT) as OptimizationId[])];
+  for (const i of order) if (ids.has(i)) out.push(revertDef(`revert:${i}`));
+  return out;
+}
+
+export interface RevertOptimizer {
+  restorable(): RestorableItem[];
+  restore(ids?: OptimizationId[]): Promise<ApplyItemResult[]>;
+  apply(req: ApplyRequest): Promise<ApplyResult>;
+}
 
 // ---------- statistics ----------
 const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
@@ -113,7 +162,7 @@ async function ps(script: string): Promise<{ ok: boolean; out: string }> {
 const PRIORITIES = ['Normal', 'AboveNormal', 'BelowNormal', 'High', 'Idle'] as const;
 
 // ---------- the lab ----------
-interface Saved { states: Partial<Record<ExpId, ExpState>>; originals: Partial<Record<ExpId, { pid: number; value: string }>> }
+interface Saved { states: Partial<Record<ExpId, ExpState>>; originals: Partial<Record<ExpId, { pid: number; value: string }>>; reverted?: Partial<Record<ExpId, OptimizationId[]>> }
 
 export class ExperimentsLab {
   private busy = false;
@@ -123,11 +172,50 @@ export class ExperimentsLab {
     private topology: () => CpuTopology | null,
     private saveBench: (r: BenchmarkResult) => void,
     private log: (action: string, detail: string) => void,
+    private opt: RevertOptimizer | null = null,
   ) {}
 
-  list(): { defs: ExpDef[]; states: ExpState[] } {
+  private defs(): ExpDef[] {
     const s = this.store.read();
-    return { defs: EXPERIMENTS, states: EXPERIMENTS.map((d) => s.states[d.id] ?? { id: d.id, a: [], b: [], verdict: null, applied: false, kept: false, updatedAt: null }) };
+    const rev = this.opt ? revertExperiments(this.opt.restorable(), Object.keys(s.states) as ExpId[]) : [];
+    return [...rev, ...EXPERIMENTS];
+  }
+  private def(id: ExpId): ExpDef { return isRevertId(id) ? revertDef(id) : EXPERIMENTS.find((e) => e.id === id)!; }
+
+  list(): { defs: ExpDef[]; states: ExpState[] } {
+    const s = this.store.read(); const defs = this.defs();
+    return { defs, states: defs.map((d) => s.states[d.id] ?? { id: d.id, a: [], b: [], verdict: null, applied: false, kept: false, updatedAt: null }) };
+  }
+
+  private saveState(st: ExpState) { st.updatedAt = Date.now(); const s = this.store.read(); s.states[st.id] = st; this.store.write(s); }
+  private blank(id: ExpId): ExpState { return this.store.read().states[id] ?? { id, a: [], b: [], verdict: null, applied: false, kept: false, updatedAt: null }; }
+
+  /** Restores the original values for a revert experiment; remembers what was restored so it can be re-applied. */
+  private async revertRestore(id: RevertExpId): Promise<OptimizationId[]> {
+    const opt = this.opt!; const t = revertTarget(id);
+    const applied = new Set(opt.restorable().map((r) => r.id));
+    const ids = t === 'all' ? LIVE_REVERT.filter((i) => applied.has(i)) : applied.has(t) ? [t] : [];
+    if (!ids.length) throw new Error('This TWECD change is not applied right now, so there is nothing to compare. Run Phase A again to re-apply it first.');
+    const res = await opt.restore(ids);
+    const bad = res.filter((r) => r.status !== 'success');
+    const done = res.filter((r) => r.status === 'success').map((r) => r.id);
+    const s = this.store.read(); s.reverted ??= {}; s.reverted[id] = done; this.store.write(s);
+    if (bad.length) {
+      if (done.length) await opt.apply({ ids: done, skipRestorePoint: true });
+      throw new Error(`Could not restore: ${bad.map((b) => `${b.title}: ${b.message}`).join('; ')}`);
+    }
+    return done;
+  }
+
+  /** Re-applies what a revert experiment restored (TWECD's change goes back on). */
+  private async revertReapply(id: RevertExpId, liveOnly: boolean): Promise<string> {
+    const s = this.store.read(); const ids = (s.reverted?.[id] ?? []).filter((i) => !liveOnly || LIVE_REVERT.includes(i));
+    if (!ids.length) return '';
+    const r = await this.opt!.apply({ ids, skipRestorePoint: true });
+    const ok = r.results.filter((x) => x.status === 'success').map((x) => x.id);
+    const s2 = this.store.read(); s2.reverted ??= {}; s2.reverted[id] = (s2.reverted[id] ?? []).filter((i) => !ok.includes(i)); this.store.write(s2);
+    const fail = r.results.filter((x) => x.status !== 'success');
+    return fail.length ? `Could not re-apply: ${fail.map((f) => f.title).join(', ')}.` : 'TWECD\'s change was re-applied.';
   }
 
   private fortnitePid(): number | null { return this.hub.latest?.fortnite.running ? this.hub.latest.fortnite.pid : null; }
@@ -169,12 +257,40 @@ export class ExperimentsLab {
   /** Runs one phase (A = without the change, B = with it): `runs` × `seconds` real benchmarks in the same scene. */
   async runPhase(id: ExpId, phase: 'A' | 'B', onProgress: (p: ExpProgress) => void, runs = 3, seconds = 20): Promise<ExpState> {
     if (this.busy) throw new Error('An experiment is already running.');
-    const def = EXPERIMENTS.find((e) => e.id === id)!;
+    const def = this.def(id);
+    const rev = isRevertId(id) ? id : null;
+    if (rev && !this.opt) throw new Error('Not available.');
+    if (rev && !isWin) throw new Error('Windows only: there are no TWECD changes to test on this system.');
+    // Restart-type revert, phase B, step 1: restore now (Fortnite may be closed), measure after the restart.
+    if (rev && def.kind === 'guided' && phase === 'B' && !this.blank(id).restored) {
+      const st0 = this.blank(id);
+      if (!st0.a.length) throw new Error('Run Phase A first (with the change, as it is now).');
+      this.busy = true;
+      try {
+        await this.revertRestore(rev);
+        const r = RESTART_REVERT[revertTarget(rev) as OptimizationId]!;
+        st0.restored = true; st0.note = `Your original value is restored. ${r.after}`;
+        this.saveState(st0); this.log(`Regression test: ${def.name}`, 'Original value restored for phase B.');
+        return st0;
+      } finally { this.busy = false; }
+    }
     const pid = this.fortnitePid();
     if (!pid) throw new Error('Start Fortnite first, go to the empty 1v1 map and stand still in the same spot.');
     this.busy = true;
     try {
-      if (def.kind === 'software') {
+      if (rev) {
+        if (phase === 'A') {
+          if (def.kind === 'software') {
+            const m = await this.revertReapply(rev, true); if (m.startsWith('Could not')) throw new Error(m);
+            const t = revertTarget(rev);
+            if (t !== 'all' && !this.opt!.restorable().some((r) => r.id === t)) {
+              const r = await this.opt!.apply({ ids: [t], skipRestorePoint: true });
+              if (r.results[0]?.status !== 'success') throw new Error(`Could not apply it for Phase A: ${r.results[0]?.message ?? 'unknown error'}`);
+            }
+          } else if (this.blank(id).restored) throw new Error('Your original value is active right now. Re-apply TWECD\'s change first (Windows Optimization / Fortnite page), restart as needed, then run Phase A.');
+          if (!this.opt!.restorable().some((r) => revertTarget(rev) === 'all' ? LIVE_REVERT.includes(r.id) : r.id === revertTarget(rev))) throw new Error('This TWECD change is not applied right now. Apply it first, then run Phase A.');
+        } else if (def.kind === 'software') await this.revertRestore(rev);
+      } else if (def.kind === 'software') {
         if (phase === 'A') await this.revertSoftware(id);
         else { const r = await this.applySoftware(id, pid); if (!r.ok) throw new Error(r.message); }
       }
@@ -185,21 +301,45 @@ export class ExperimentsLab {
         if (r.avgFps === null || r.low1 === null) throw new Error('FPS was not measured. Open TWECD as administrator (FPS capture) and keep Fortnite running.');
         results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs });
       }
-      const saved = this.store.read();
-      const st: ExpState = saved.states[id] ?? { id, a: [], b: [], verdict: null, applied: false, kept: false, updatedAt: null };
-      if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; }
+      const st = this.blank(id);
+      if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; st.restored = false; st.note = null; }
       else {
         st.b = results; st.verdict = verdict(st.a, st.b);
-        if (def.kind === 'software') {
+        if (rev) {
+          if (st.verdict.status === 'improved') {
+            st.restored = true;
+            st.note = rev === 'revert:all'
+              ? `FPS is clearly higher with your original values (${st.verdict.detail}) They stay restored. Test the changes one by one below to find which one it was.`
+              : `FOUND IT: this TWECD change lowered FPS on your PC. It stays undone (your original value is active). TWECD will not re-apply it.`;
+          } else if (def.kind === 'software') {
+            const m = await this.revertReapply(rev, true);
+            st.restored = false; st.note = `Not the cause on your PC. ${m}`;
+          } else {
+            st.note = `Not the cause on your PC. Your original value is still active; you can re-apply TWECD's change from the Windows Optimization or Fortnite page.`;
+          }
+        } else if (def.kind === 'software') {
           if (st.verdict.status === 'improved') st.applied = true;
           else { await this.revertSoftware(id); st.applied = false; }
         }
-        this.log(`Experiment: ${def.name}`, st.verdict.detail);
+        this.log(`${rev ? 'Regression test' : 'Experiment'}: ${def.name}`, `${st.verdict.detail}${st.note ? ` ${st.note}` : ''}`);
       }
-      st.updatedAt = Date.now();
-      const after = this.store.read(); after.states[id] = st; this.store.write(after);
+      this.saveState(st);
       return st;
+    } catch (e) {
+      // A failed measurement in phase B of a live revert test must not leave the user's setup half-changed.
+      if (rev && phase === 'B' && def.kind === 'software') await this.revertReapply(rev, true).catch(() => undefined);
+      throw e;
     } finally { this.busy = false; }
+  }
+
+  /** TWECD changes proven to lower FPS on this PC: never re-applied automatically. */
+  harmful(): OptimizationId[] {
+    const s = this.store.read(); const out: OptimizationId[] = [];
+    for (const [id, st] of Object.entries(s.states)) {
+      if (!st || !isRevertId(id as ExpId) || id === 'revert:all') continue;
+      if (st.verdict?.status === 'improved' && st.restored) out.push(revertTarget(id as RevertExpId) as OptimizationId);
+    }
+    return out;
   }
 
   setKept(id: ExpId, kept: boolean): ExpState | null {
@@ -209,7 +349,7 @@ export class ExperimentsLab {
     return st;
   }
 
-  reset(id: ExpId): void { const s = this.store.read(); delete s.states[id]; this.store.write(s); void this.revertSoftware(id); }
+  reset(id: ExpId): void { const s = this.store.read(); delete s.states[id]; this.store.write(s); if (!isRevertId(id)) void this.revertSoftware(id); }
 
   /** On each Fortnite launch, re-apply only software experiments that were proven AND that the user chose to keep. */
   async applyKept(pid: number, ids: ExpId[]): Promise<void> {

@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OptimizationId, RestorableItem } from '../shared/types';
+
+// Pretend Windows + feed benchmark results from a queue (no real game here).
+let fpsQueue: number[] = [];
+vi.mock('../electron/services/exec', async (orig) => ({ ...(await orig<object>()), isWin: true }));
+vi.mock('../electron/services/benchmark', () => ({
+  runBenchmark: async () => { const f = fpsQueue.shift() ?? null; return { avgFps: f, low1: f === null ? null : f * 0.6, low01: null, frameTimeStdMs: null }; },
+}));
+
+const { ExperimentsLab, revertExperiments, revertDef, LIVE_REVERT } = await import('../electron/services/experiments');
+const { JsonStore } = await import('../electron/services/store');
+const { ExpRunSchema, ExpKeepSchema } = await import('../electron/validation');
+
+function fakeOpt(initial: OptimizationId[]) {
+  const applied = new Set(initial);
+  const calls = { restore: [] as OptimizationId[][], apply: [] as OptimizationId[][] };
+  return {
+    calls, applied,
+    restorable: (): RestorableItem[] => [...applied].map((id) => ({ id, title: id, detail: '' })),
+    restore: async (ids?: OptimizationId[]) => { calls.restore.push(ids ?? []); (ids ?? []).forEach((i) => applied.delete(i)); return (ids ?? []).map((id) => ({ id, title: id, status: 'success' as const, message: '' })); },
+    apply: async (req: { ids: OptimizationId[] }) => { calls.apply.push(req.ids); req.ids.forEach((i) => applied.add(i)); return { results: req.ids.map((id) => ({ id, title: id, status: 'success' as const, message: '' })), backupSaved: true, restorePoint: null }; },
+  };
+}
+const hub = (running: boolean) => ({ latest: { fortnite: { running, pid: running ? 4242 : null } } }) as never;
+let dir = '';
+const lab = (opt: ReturnType<typeof fakeOpt>, running = true) => new ExperimentsLab(new JsonStore(dir, 'exp.json', { states: {}, originals: {} }), hub(running), () => null, () => undefined, () => undefined, opt);
+const noop = () => undefined;
+
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twecd-rf-')); fpsQueue = []; });
+
+describe('Regression Finder: experiment list', () => {
+  it('creates one test per applied TWECD change, live ones automatic, restart ones guided', () => {
+    const defs = revertExperiments([{ id: 'power-plan-high', title: '', detail: '' }, { id: 'hags-on', title: '', detail: '' }, { id: 'fortnite-max-fps', title: '', detail: '' }]);
+    expect(defs.map((d) => d.id)).toEqual(['revert:all', 'revert:power-plan-high', 'revert:fortnite-max-fps', 'revert:hags-on']);
+    expect(revertDef('revert:power-plan-high').kind).toBe('software');
+    expect(revertDef('revert:hags-on').kind).toBe('guided');
+    expect(revertDef('revert:fortnite-max-fps').restart).toBe(true);
+  });
+  it('nothing applied -> no tests (TWECD is not the cause)', () => expect(revertExperiments([])).toEqual([]));
+  it('IPC accepts only known revert ids', () => {
+    expect(ExpRunSchema.parse({ id: 'revert:power-plan-high', phase: 'A' }).id).toBe('revert:power-plan-high');
+    expect(ExpRunSchema.parse({ id: 'revert:all', phase: 'B' }).id).toBe('revert:all');
+    expect(() => ExpRunSchema.parse({ id: 'revert:disable-defender', phase: 'A' })).toThrow();
+    expect(() => ExpRunSchema.parse({ id: 'revert:clean-temp-files', phase: 'A' })).toThrow();
+    expect(() => ExpKeepSchema.parse({ id: 'revert:power-plan-high', keep: true })).toThrow();
+  });
+  it('live set never includes security or Windows Update items', () => expect(LIVE_REVERT.join(' ')).not.toMatch(/defender|firewall|update/i));
+});
+
+describe('Regression Finder: run logic', () => {
+  it('faster WITHOUT the change -> stays restored, reported harmful, not re-applied', async () => {
+    const opt = fakeOpt(['power-plan-high']); const l = lab(opt);
+    fpsQueue = [500, 502, 501];
+    await l.runPhase('revert:power-plan-high', 'A', noop, 3, 1);
+    fpsQueue = [560, 562, 561];
+    const st = await l.runPhase('revert:power-plan-high', 'B', noop, 3, 1);
+    expect(st.verdict?.status).toBe('improved');
+    expect(st.restored).toBe(true);
+    expect(opt.calls.restore).toEqual([['power-plan-high']]);
+    expect(opt.calls.apply).toEqual([]);
+    expect(l.harmful()).toEqual(['power-plan-high']);
+  });
+  it('no difference -> TWECD change is re-applied', async () => {
+    const opt = fakeOpt(['game-mode-on']); const l = lab(opt);
+    fpsQueue = [500, 502, 501];
+    await l.runPhase('revert:game-mode-on', 'A', noop, 3, 1);
+    fpsQueue = [501, 500, 502];
+    const st = await l.runPhase('revert:game-mode-on', 'B', noop, 3, 1);
+    expect(st.verdict?.status).toBe('same');
+    expect(opt.calls.apply).toEqual([['game-mode-on']]);
+    expect(opt.applied.has('game-mode-on')).toBe(true);
+    expect(l.harmful()).toEqual([]);
+  });
+  it('failed measurement in phase B puts the change back', async () => {
+    const opt = fakeOpt(['game-mode-on']); const l = lab(opt);
+    fpsQueue = [500, 502, 501];
+    await l.runPhase('revert:game-mode-on', 'A', noop, 3, 1);
+    fpsQueue = []; // no FPS measured
+    await expect(l.runPhase('revert:game-mode-on', 'B', noop, 3, 1)).rejects.toThrow(/not measured/);
+    expect(opt.applied.has('game-mode-on')).toBe(true);
+  });
+  it('Fortnite not running -> nothing changed, nothing measured', async () => {
+    const opt = fakeOpt(['game-mode-on']); const l = lab(opt, false);
+    await expect(l.runPhase('revert:game-mode-on', 'A', noop, 3, 1)).rejects.toThrow(/Start Fortnite/);
+    expect(opt.calls.restore).toEqual([]); expect(opt.calls.apply).toEqual([]);
+  });
+  it('restart-type change: phase B first restores and asks for a restart, then measures', async () => {
+    const opt = fakeOpt(['hags-on']); const l = lab(opt);
+    fpsQueue = [500, 502, 501];
+    await l.runPhase('revert:hags-on', 'A', noop, 3, 1);
+    const step1 = await l.runPhase('revert:hags-on', 'B', noop, 3, 1);
+    expect(step1.restored).toBe(true); expect(step1.note).toMatch(/Restart the PC/); expect(step1.b).toEqual([]);
+    fpsQueue = [500, 501, 502];
+    const step2 = await l.runPhase('revert:hags-on', 'B', noop, 3, 1);
+    expect(step2.verdict?.status).toBe('same');
+    expect(opt.calls.apply).toEqual([]); // re-applying HAGS needs a restart: left to the user
+  });
+});

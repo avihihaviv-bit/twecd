@@ -30,6 +30,7 @@ export class AutoMode {
     private fortniteBackupDir: string,
     private emit: (s: AutoModeStatus) => void,
     private refreshHz: () => number | null = () => null,
+    private harmful: () => OptimizationId[] = () => [],
   ) { this.status.enabled = settings().autoMode; }
 
   async run(trigger: string): Promise<AutoModeStatus> {
@@ -39,7 +40,8 @@ export class AutoMode {
     this.running = true;
     const changed: string[] = []; const failed: string[] = []; let skipped = 0; let lock: string | null = null;
     try {
-      const r = await this.optimizer.apply({ ids: AUTO_WINDOWS, skipRestorePoint: true });
+      const skip = this.harmful(); // proven by the Regression Finder to lower FPS on this PC
+      const r = await this.optimizer.apply({ ids: AUTO_WINDOWS.filter((i) => !skip.includes(i)), skipRestorePoint: true });
       for (const x of r.results) {
         if (x.status === 'success') changed.push(x.title);
         else if (x.status === 'failed') failed.push(`${x.title}: ${x.message}`);

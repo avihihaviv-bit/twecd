@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, CircleDashed, Info, Loader2, MinusCircle, Pla
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import type { OptimizationId, Recommendation, ScanStep, StepStatus } from '../../shared/types';
 import { api, errMsg, fmt, gb } from '../lib/api';
+import { useHarmful } from '../lib/harmful';
 import { useApp } from '../lib/store';
 import { Badge, Card, FrameTimeChart, LiveChart } from '../components/ui';
 import { LogoMark } from '../components/Logo';
@@ -72,7 +73,8 @@ export default function Dashboard({ onLaunch, onBenchmark, onLab }: { onLaunch: 
   const stage = boost.phase === 'idle' ? -1 : boost.phase === 'scanning' ? 0 : boost.phase === 'review' || boost.phase === 'applying' ? 1
     : benchDoneAt && appliedAt && benchDoneAt > appliedAt ? 3 : 2;
   // "Select all safe": everything reversible that needs no extra picks (apps/startup entries) and no missing admin rights.
-  const safeSkip = (r: Recommendation) => r.optimizationId === 'close-background-apps' ? 'needs you to pick the apps' : r.optimizationId === 'startup-apps-off' ? 'needs you to pick the entries' : !r.reversible ? 'cannot be undone' : r.needsAdmin && !info?.isAdmin ? 'needs administrator rights' : null;
+  const harmful = useHarmful();
+  const safeSkip = (r: Recommendation) => r.optimizationId && harmful.includes(r.optimizationId) ? 'lowered FPS on your PC (Regression Finder)' : r.optimizationId === 'close-background-apps' ? 'needs you to pick the apps' : r.optimizationId === 'startup-apps-off' ? 'needs you to pick the entries' : !r.reversible ? 'cannot be undone' : r.needsAdmin && !info?.isAdmin ? 'needs administrator rights' : null;
   const finishWithoutChanges = () => { setBoost((b) => ({ ...b, phase: 'done', applied: { results: [], backupSaved: true, restorePoint: null } })); setAppliedAt(Date.now()); };
 
   const series = useMemo(() => ({

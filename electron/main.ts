@@ -108,8 +108,9 @@ const lab = new ExperimentsLab(
   () => staticInfo?.cpu.topology ?? null,
   (r) => { const s = benchStore.read(); s.results.unshift(r); s.results = s.results.slice(0, 80); benchStore.write(s); },
   (a, d) => optimizer.note(a, d),
+  optimizer,
 );
-autoMode = new AutoMode(optimizer, () => settings, () => hub.latest?.fortnite.running ?? false, () => hub.getSession().last, path.join(ud(), 'fortnite-backup'), (s) => win?.webContents.send(IPC.autoStatus, s), () => staticInfo?.display?.currentHz ?? null);
+autoMode = new AutoMode(optimizer, () => settings, () => hub.latest?.fortnite.running ?? false, () => hub.getSession().last, path.join(ud(), 'fortnite-backup'), (s) => win?.webContents.send(IPC.autoStatus, s), () => staticInfo?.display?.currentHz ?? null, () => lab.harmful());
 
 /** Auto-Boost: when Fortnite starts, close ONLY the apps the user ticked in Settings (never system or anti-cheat). */
 async function runAutoBoost() {

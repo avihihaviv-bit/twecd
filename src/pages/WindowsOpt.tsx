@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, CircleAlert, HelpCircle, Loader2, MinusCircle, RotateCcw, ShieldAlert, Zap } from 'lucide-react';
 import type { OptStatus, OptimizationId } from '../../shared/types';
 import { api, errMsg } from '../lib/api';
+import { useHarmful } from '../lib/harmful';
 import { useApp } from '../lib/store';
 import { Badge, Card, PageHeader } from '../components/ui';
 
@@ -36,7 +37,8 @@ export default function WindowsOpt({ onBenchmark }: { onBenchmark: () => void })
   const [allBusy, setAllBusy] = useState(false);
   const [allMsg, setAllMsg] = useState<string | null>(null);
   /** Items "Make everything green" applies: not optimal, need no extra picks, and allowed with the current rights. */
-  const greenable = (list ?? []).filter((s) => s.state === 'not-optimal' && s.id !== 'startup-apps-off' && !(s.needsAdmin && !info?.isAdmin));
+  const harmful = useHarmful();
+  const greenable = (list ?? []).filter((s) => s.state === 'not-optimal' && s.id !== 'startup-apps-off' && !harmful.includes(s.id) && !(s.needsAdmin && !info?.isAdmin));
   const blocked = (list ?? []).filter((s) => s.state === 'not-optimal' && !greenable.includes(s));
   const makeAllGreen = async () => {
     if (!greenable.length) return;
@@ -95,6 +97,7 @@ export default function WindowsOpt({ onBenchmark }: { onBenchmark: () => void })
                           </div>
                           <div className="mt-1 text-sm"><span className="label mr-2">Now</span><span className={s.state === 'optimal' ? 'text-neon2' : s.state === 'not-optimal' ? 'text-lilac' : 'text-muted'}>{s.current}</span></div>
                           <div className="mt-0.5 text-sm text-muted">{s.why}</div>
+                          {harmful.includes(s.id) && <div className="mt-1 text-xs text-bad">Regression Finder measured lower FPS with this change on your PC, so it stays off and is skipped by "Make everything green".</div>}
                           {s.id === 'startup-apps-off' && s.state === 'not-optimal' && (
                             <div className="mt-3 grid grid-cols-3 gap-2">
                               {startup.filter((e) => e.enabled && !e.essential).map((e) => (
