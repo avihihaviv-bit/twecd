@@ -25,6 +25,7 @@ import { runBufferbloat } from './services/bufferbloat';
 import { parseBar1TotalMB, rebarEnabled } from './services/nvidiaParse';
 import { xmpActive } from './services/winProbe';
 import { isWin, run } from './services/exec';
+import { runBaseline } from './services/baseline';
 import { benchConditions, launchArgsReport, stabilityReport } from './services/perfAudit';
 import { DEFAULT_GOALS } from '../shared/perf';
 
@@ -201,7 +202,19 @@ function registerIpc() {
     } finally { busy.scan = false; }
   });
   handle(IPC.apply, ApplySchema, (req) => optimizer.apply(req));
-  handle(IPC.restore, RestoreSchema, (ids) => optimizer.restore(ids ?? undefined));
+  handle(IPC.restore, RestoreSchema, (ids) => {
+    // Restoring everything while Auto Mode is on would be undone after the next match: turn it off.
+    if (!ids && settings.autoMode) { settings = { ...settings, autoMode: false }; settingsStore.write(settings); autoMode.status.enabled = false; }
+    return optimizer.restore(ids ?? undefined);
+  });
+  handle(IPC.baseline, null, () => runBaseline({
+    fortniteRunning: () => hub.latest?.fortnite.running ?? false,
+    settings: () => settings,
+    saveSettings: (s) => { settings = s; settingsStore.write(s); autoMode.status.enabled = false; hub.restart(); },
+    restore: () => optimizer.restore(),
+    unkeepExperiments: (ids) => ids.forEach((id) => lab.setKept(id, false)),
+    note: (a, d) => optimizer.note(a, d),
+  }));
   handle(IPC.restorable, null, () => optimizer.restorable());
   handle(IPC.startupList, null, () => listUserStartup());
   handle(IPC.changeLog, null, () => optimizer.changeLog());

@@ -171,6 +171,7 @@ export interface ScanResult {
 
 export interface ApplyRequest { ids: OptimizationId[]; pids?: number[]; startupNames?: string[]; skipRestorePoint?: boolean }
 export type ApplyStatus = 'success' | 'failed' | 'unavailable' | 'skipped';
+export interface BaselineResult { results: ApplyItemResult[]; settingsOff: string[] }
 export interface ApplyItemResult { id: OptimizationId; title: string; status: ApplyStatus; message: string; before?: string; after?: string; verified?: boolean | null }
 export interface ApplyResult { results: ApplyItemResult[]; backupSaved: boolean; restorePoint?: { ok: boolean; message: string } | null }
 export interface RestorableItem { id: OptimizationId; title: string; detail: string }

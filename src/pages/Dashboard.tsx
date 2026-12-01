@@ -11,6 +11,7 @@ import { FindingGrid } from '../components/Report';
 import { AutoModeCard } from '../components/AutoModeCard';
 import { LockBanner } from '../components/LockBanner';
 import { GoalsCard } from '../components/PerfAudit';
+import { BaselineCard } from '../components/BaselineCard';
 
 const STEP_LABELS: [ScanStep['id'], string][] = [
   ['cpu', 'Scan CPU'], ['gpu', 'Scan GPU & display'], ['vram', 'Scan VRAM'], ['ram', 'Scan RAM'], ['processes', 'Scan background apps'],
@@ -143,6 +144,7 @@ export default function Dashboard({ onLaunch, onBenchmark, onLab }: { onLaunch: 
         </div>
       </section>
 
+      <BaselineCard onBenchmark={onBenchmark} />
       <GoalsCard onBenchmark={onBenchmark} />
       <LockBanner />
       <AutoModeCard />

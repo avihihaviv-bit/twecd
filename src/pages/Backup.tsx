@@ -11,7 +11,7 @@ export default function Backup() {
   const reload = () => { api().restorable().then(setItems); api().changeLog().then(setLog); };
   useEffect(reload, []);
   const restore = async (ids?: OptimizationId[]) => {
-    if (!ids && !confirm('Restore ALL settings TWECD changed to their original values?')) return;
+    if (!ids && !confirm('Restore ALL settings TWECD changed to their original values?\n\nAuto Mode is also turned off, otherwise it would re-apply its changes after your next match.')) return;
     setRes(await api().restore(ids)); reload();
   };
   return (

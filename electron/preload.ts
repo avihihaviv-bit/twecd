@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('twecd', {
   onBufferbloatProgress: on(IPC.bufferbloatProgress),
   biosReport: () => invoke(IPC.biosReport),
   stability: () => invoke(IPC.stability),
+  baseline: () => invoke(IPC.baseline),
   launchArgs: () => invoke(IPC.launchArgs),
   benchRun: (req: unknown) => invoke(IPC.benchRun, req),
   onBenchProgress: on(IPC.benchProgress),

@@ -15,7 +15,13 @@ export function AutoModeCard({ compact }: { compact?: boolean }) {
   const [st, setSt] = useState<AutoModeStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { api().settingsGet().then(setS); api().autoGet().then(setSt); return api().onAutoStatus(setSt); }, []);
+  useEffect(() => {
+    const reload = () => api().settingsGet().then(setS);
+    reload(); api().autoGet().then(setSt);
+    window.addEventListener('twecd:settings', reload);
+    const off = api().onAutoStatus(setSt);
+    return () => { window.removeEventListener('twecd:settings', reload); off?.(); };
+  }, []);
   const patch = async (p: Partial<Settings>) => { try { setS(await api().settingsSet(p)); } catch (e) { setErr(errMsg(e)); } };
 
   const toggle = async () => {
@@ -32,7 +38,7 @@ export function AutoModeCard({ compact }: { compact?: boolean }) {
         <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${on ? 'bg-purple text-white shadow-purple' : 'bg-purple/15 text-purple'}`}><Bot size={24} /></div>
         <div className="min-w-[260px] flex-1">
           <div className="flex items-center gap-2"><span className="title-glow font-display text-lg font-extrabold tracking-[0.14em]">AUTO MODE</span>{on ? <Badge tone="good">ON</Badge> : <Badge tone="muted">OFF</Badge>}</div>
-          <div className="text-sm text-[#c9b8e6]">Keeps Windows and Fortnite on the best settings automatically.{s?.autoLock ? ` Also caps FPS at ${s.autoLockTarget} when your PC can hold it (a cap limits max FPS).` : ' FPS stays unlimited.'}</div>
+          <div className="text-sm text-[#c9b8e6]">Keeps Windows and Fortnite on the best settings automatically (re-applies its Windows changes after every match; turn it off to keep your original settings).{s?.autoLock ? ` Also caps FPS at ${s.autoLockTarget} when your PC can hold it (a cap limits max FPS).` : ' FPS stays unlimited.'}</div>
         </div>
         {!compact && s && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
