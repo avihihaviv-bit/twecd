@@ -49,7 +49,7 @@ export const ExternalSchema = z.string().max(300).refine((u) => ALLOWED_EXTERNAL
 
 export const ProfileSchema = z.object({ profile: z.enum(['ultra', 'competitive', 'high-fps', 'stability', 'dx12']), cap: z.number().int().min(30).max(1000).optional() });
 
-export const StaticExpIdSchema = z.enum(['pcore-affinity', 'priority-high', 'view-distance-near', 'reflex-off', 'memory-integrity-off', 'ecores-off', 'ht-off']);
+export const StaticExpIdSchema = z.enum(['pcore-affinity', 'priority-high', 'fn-mesh-low', 'fn-replays-off', 'fn-predownload', 'nv-power-max', 'nv-shader-cache', 'view-distance-near', 'reflex-off', 'memory-integrity-off', 'ecores-off', 'ht-off']);
 const NOT_REVERTABLE = ['close-background-apps', 'clean-temp-files', 'startup-apps-off'];
 const REVERT_RE = new RegExp(`^revert:(all|${OptId.options.filter((o) => !NOT_REVERTABLE.includes(o)).join('|')})$`);
 export const RevertExpIdSchema = z.string().max(64).regex(REVERT_RE).transform((s) => s as `revert:${z.infer<typeof OptId>}` | 'revert:all');

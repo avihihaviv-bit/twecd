@@ -21,6 +21,31 @@ export const EXPERIMENTS: ExpDef[] = [
     applyStep: 'TWECD applies it automatically.', revertStep: 'TWECD restores the original priority automatically.',
   },
   {
+    id: 'fn-mesh-low', name: 'Fortnite Meshes: Low (Performance mode)', kind: 'guided', risk: 'none', restart: false,
+    what: 'In Performance mode, Meshes = High loads full-detail models (more draw calls = more CPU work per frame). Low uses the simpler models. On a CPU-bound PC this is one of the few in-game settings that can move FPS.',
+    applyStep: 'Fortnite: Settings > Video > Graphics Quality > Meshes: Low. Apply, go back to the same spot.', revertStep: 'Set Meshes back to what it was (Medium/High).',
+  },
+  {
+    id: 'fn-replays-off', name: 'Fortnite replay recording: Off', kind: 'guided', risk: 'none', restart: false,
+    what: 'Fortnite can record replays of every match in the background, which costs CPU time and disk writes during play. Turning it off has no downside unless you watch your replays.',
+    applyStep: 'Fortnite: Settings > Game > Replays: turn off "Record Replays" (and "Record Large Team Game Replays" / Creative replays if shown). Go back to the same spot.', revertStep: 'Turn replay recording back on if you use replays.',
+  },
+  {
+    id: 'fn-predownload', name: 'Pre-download Streamed Assets: On', kind: 'guided', risk: 'none', restart: true,
+    what: 'Without it, Fortnite downloads cosmetics and textures while you play, which causes hitches the first time things appear (1% lows, not average FPS). Uses some disk space. Best judged in real matches: compare 1% low of 2-3 matches before and after with "Record every match".',
+    applyStep: 'Fortnite: Settings > Video (Advanced Graphics) > Pre-download Streamed Assets: On. Wait until the download finishes, restart Fortnite, same spot, run phase B.', revertStep: 'Turn it Off to get the disk space back.',
+  },
+  {
+    id: 'nv-power-max', name: 'NVIDIA: Prefer maximum performance (Fortnite)', kind: 'guided', risk: 'none', restart: false,
+    what: 'At 500+ FPS the GPU is only partly busy and the driver may lower its clocks between frames, which adds frame-time spikes. This keeps the RTX 5060 at full clocks only while Fortnite runs (slightly more power and heat).',
+    applyStep: 'NVIDIA Control Panel > Manage 3D settings > Program Settings > Fortnite > Power management mode: Prefer maximum performance > Apply. Restart Fortnite, same spot, run phase B.', revertStep: 'Set Power management mode back to "Use global setting (Normal)".',
+  },
+  {
+    id: 'nv-shader-cache', name: 'NVIDIA shader cache: Unlimited', kind: 'guided', risk: 'none', restart: true,
+    what: 'A too-small shader cache makes Fortnite recompile shaders, which shows up as stutter (1% lows) after updates. Unlimited only uses disk space. The first match after the change rebuilds the cache, so measure from the second launch.',
+    applyStep: 'NVIDIA Control Panel > Manage 3D settings > Global Settings > Shader Cache Size: Unlimited > Apply. Launch Fortnite twice (first launch rebuilds the cache), same spot, run phase B.', revertStep: 'Set Shader Cache Size back to Driver Default.',
+  },
+  {
     id: 'view-distance-near', name: 'View Distance: Near', kind: 'guided', risk: 'none', restart: false,
     what: 'Less to draw far away means less CPU work per frame. Players still render at every distance; buildings and terrain far away appear later.',
     applyStep: 'In Fortnite: Settings > Video > View Distance > Near. Apply, then return to the same spot.', revertStep: 'Set View Distance back to what it was (Far or Medium).',

@@ -276,7 +276,7 @@ export interface BiosReport { board: string | null; boardRevision: string | null
 export type BenchScenario = 'creative-freebuild' | 'build-fight' | '1v1' | 'reload' | 'battle-royale' | 'other';
 
 // ---------- Experiments Lab ----------
-export type StaticExpId = 'pcore-affinity' | 'priority-high' | 'view-distance-near' | 'reflex-off' | 'memory-integrity-off' | 'ecores-off' | 'ht-off';
+export type StaticExpId = 'pcore-affinity' | 'priority-high' | 'fn-mesh-low' | 'fn-replays-off' | 'fn-predownload' | 'nv-power-max' | 'nv-shader-cache' | 'view-distance-near' | 'reflex-off' | 'memory-integrity-off' | 'ecores-off' | 'ht-off';
 /** Regression Finder: `revert:<id>` measures FPS WITH a TWECD change (A) vs WITHOUT it (B). */
 export type RevertExpId = `revert:${OptimizationId}` | 'revert:all';
 export type ExpId = StaticExpId | RevertExpId;
