@@ -144,7 +144,7 @@ export default function Dashboard({ onLaunch, onBenchmark, onLab }: { onLaunch: 
         </div>
       </section>
 
-      <BaselineCard onBenchmark={onBenchmark} />
+      <BaselineCard onBenchmark={onBenchmark} onLab={onLab} />
       <GoalsCard onBenchmark={onBenchmark} />
       <LockBanner />
       <AutoModeCard />

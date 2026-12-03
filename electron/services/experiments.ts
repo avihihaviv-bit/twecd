@@ -1,4 +1,4 @@
-import type { ApplyItemResult, ApplyRequest, ApplyResult, BenchmarkResult, CpuTopology, ExpDef, ExpId, ExpProgress, ExpRun, ExpState, ExpVerdict, OptimizationId, RestorableItem, RevertExpId } from '../../shared/types';
+import type { ApplyItemResult, ApplyRequest, ApplyResult, BenchmarkResult, CpuTopology, ExpDef, ExpId, ExpProgress, ExpRun, ExpState, ExpVerdict, OptimizationId, RestorableItem, RevertExpId, AddExpId } from '../../shared/types';
 import { TITLES } from './optimizer';
 import { isWin, run } from './exec';
 import type { MonitorHub } from './monitor';
@@ -114,6 +114,24 @@ export function revertExperiments(restorable: RestorableItem[], withState: ExpId
   return out;
 }
 
+// ---------- Find what helps: add one TWECD change at a time, keep only measured winners ----------
+export const isAddId = (id: ExpId): id is AddExpId => id.startsWith('add:');
+const addTarget = (id: AddExpId) => id.slice('add:'.length) as OptimizationId;
+export function addDef(id: AddExpId): ExpDef {
+  const t = addTarget(id);
+  return {
+    id, add: true, name: `With: ${TITLES[t]}`, kind: 'software', risk: 'none', restart: false,
+    what: 'Does this TWECD change help on YOUR PC? A = your PC as it is now, B = with the change. It is kept only if FPS or 1% lows are measurably better; otherwise TWECD removes it again.',
+    applyStep: 'TWECD applies it automatically for phase B.', revertStep: 'If it does not measurably help, TWECD restores your original value automatically.',
+  };
+}
+/** Live changes that are not applied and not proven harmful: candidates to add back and measure. */
+export function addExperiments(restorable: RestorableItem[], harmful: OptimizationId[], withState: ExpId[] = []): ExpDef[] {
+  const applied = new Set(restorable.map((r) => r.id));
+  const tested = new Set(withState.filter(isAddId).map(addTarget));
+  return LIVE_REVERT.filter((i) => (!applied.has(i) || tested.has(i)) && !harmful.includes(i)).map((i) => addDef(`add:${i}`));
+}
+
 export interface RevertOptimizer {
   restorable(): RestorableItem[];
   restore(ids?: OptimizationId[]): Promise<ApplyItemResult[]>;
@@ -202,10 +220,59 @@ export class ExperimentsLab {
 
   private defs(): ExpDef[] {
     const s = this.store.read();
-    const rev = this.opt ? revertExperiments(this.opt.restorable(), Object.keys(s.states) as ExpId[]) : [];
-    return [...rev, ...EXPERIMENTS];
+    const ids = Object.keys(s.states) as ExpId[];
+    const restorable = this.opt ? this.opt.restorable() : [];
+    // A change TWECD just kept after an add: test belongs to "find what helps", not to the regression list.
+    const keptAdds = new Set(ids.filter(isAddId).filter((i) => s.states[i]?.applied).map(addTarget));
+    const rev = this.opt ? revertExperiments(restorable.filter((r) => !keptAdds.has(r.id)), ids.filter((i) => !isAddId(i))) : [];
+    const add = this.opt && isWin ? addExperiments(restorable, this.harmful(), ids) : [];
+    return [...add, ...rev, ...EXPERIMENTS];
   }
-  private def(id: ExpId): ExpDef { return isRevertId(id) ? revertDef(id) : EXPERIMENTS.find((e) => e.id === id)!; }
+  private def(id: ExpId): ExpDef { return isAddId(id) ? addDef(id) : isRevertId(id) ? revertDef(id) : EXPERIMENTS.find((e) => e.id === id)!; }
+
+  /** Find what helps: A = without the change, B = with it; kept only on a measured improvement. */
+  private async runAdd(id: AddExpId, phase: 'A' | 'B', onProgress: (p: ExpProgress) => void, runs: number, seconds: number): Promise<ExpState> {
+    if (!this.opt) throw new Error('Not available.');
+    if (!isWin) throw new Error('Windows only: there are no Windows settings to test on this system.');
+    const t = addTarget(id); const opt = this.opt;
+    const pid = this.fortnitePid();
+    if (!pid) throw new Error('Start Fortnite first, go to the empty 1v1 map and stand still in the same spot.');
+    const isApplied = () => opt.restorable().some((r) => r.id === t);
+    const remove = async () => { if (isApplied()) { const r = await opt.restore([t]); if (r.some((x) => x.status !== 'success')) throw new Error(`Could not restore your original value: ${r.map((x) => x.message).join('; ')}`); } };
+    this.busy = true;
+    try {
+      if (phase === 'A') await remove();
+      else {
+        if (!this.blank(id).a.length) throw new Error('Run Phase A first (your PC as it is now).');
+        const r = await opt.apply({ ids: [t], skipRestorePoint: true });
+        if (r.results[0]?.status !== 'success') throw new Error(`Could not apply it: ${r.results[0]?.message ?? 'unknown error'}`);
+      }
+      let results: ExpRun[];
+      try { results = await this.measure(id, phase, onProgress, runs, seconds); }
+      catch (e) { if (phase === 'B') await remove().catch(() => undefined); throw e; }
+      const st = this.blank(id);
+      if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; st.note = null; }
+      else {
+        st.b = results; st.verdict = verdict(st.a, st.b);
+        if (st.verdict.status === 'improved') { st.applied = true; st.note = 'Measured gain on your PC: KEPT.'; }
+        else { await remove(); st.applied = false; st.note = 'No measurable gain on your PC: removed again (your original value is back).'; }
+        this.log(`Find what helps: ${TITLES[t]}`, `${st.verdict.detail} ${st.note}`);
+      }
+      this.saveState(st);
+      return st;
+    } finally { this.busy = false; }
+  }
+
+  private async measure(id: ExpId, phase: 'A' | 'B', onProgress: (p: ExpProgress) => void, runs: number, seconds: number): Promise<ExpRun[]> {
+    const results: ExpRun[] = [];
+    for (let i = 0; i < runs; i++) {
+      const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1' }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec }));
+      this.saveBench(r);
+      if (r.avgFps === null || r.low1 === null) throw new Error('FPS was not measured. Open TWECD as administrator (FPS capture) and keep Fortnite running.');
+      results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs, pingMs: r.pingAvg ?? null, jitterMs: r.jitter ?? null });
+    }
+    return results;
+  }
 
   list(): { defs: ExpDef[]; states: ExpState[] } {
     const s = this.store.read(); const defs = this.defs();
@@ -282,6 +349,7 @@ export class ExperimentsLab {
   /** Runs one phase (A = without the change, B = with it): `runs` × `seconds` real benchmarks in the same scene. */
   async runPhase(id: ExpId, phase: 'A' | 'B', onProgress: (p: ExpProgress) => void, runs = 3, seconds = 20): Promise<ExpState> {
     if (this.busy) throw new Error('An experiment is already running.');
+    if (isAddId(id)) return this.runAdd(id, phase, onProgress, runs, seconds);
     const def = this.def(id);
     const rev = isRevertId(id) ? id : null;
     if (rev && !this.opt) throw new Error('Not available.');
@@ -324,7 +392,7 @@ export class ExperimentsLab {
         const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1' }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec }));
         this.saveBench(r);
         if (r.avgFps === null || r.low1 === null) throw new Error('FPS was not measured. Open TWECD as administrator (FPS capture) and keep Fortnite running.');
-        results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs });
+        results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs, pingMs: r.pingAvg ?? null, jitterMs: r.jitter ?? null });
       }
       const st = this.blank(id);
       if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; st.restored = false; st.note = null; }
@@ -374,7 +442,7 @@ export class ExperimentsLab {
     return st;
   }
 
-  reset(id: ExpId): void { const s = this.store.read(); delete s.states[id]; this.store.write(s); if (!isRevertId(id)) void this.revertSoftware(id); }
+  reset(id: ExpId): void { const s = this.store.read(); delete s.states[id]; this.store.write(s); if (!isRevertId(id) && !isAddId(id)) void this.revertSoftware(id); }
 
   /** On each Fortnite launch, re-apply only software experiments that were proven AND that the user chose to keep. */
   async applyKept(pid: number, ids: ExpId[]): Promise<void> {

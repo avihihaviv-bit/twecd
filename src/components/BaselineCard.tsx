@@ -5,7 +5,7 @@ import { api, errMsg } from '../lib/api';
 import { useApp } from '../lib/store';
 
 /** One click back to the PC as it was before TWECD, and it stays that way (nothing automatic re-applies). */
-export function BaselineCard({ onBenchmark }: { onBenchmark: () => void }) {
+export function BaselineCard({ onBenchmark, onLab }: { onBenchmark: () => void; onLab?: () => void }) {
   const { live } = useApp();
   const fn = live?.fortnite.running ?? false;
   const [busy, setBusy] = useState(false);
@@ -34,8 +34,12 @@ export function BaselineCard({ onBenchmark }: { onBenchmark: () => void }) {
           {res.results.map((r) => <div key={r.id + r.title}>{r.status === 'success' ? <CheckCircle2 size={14} className="mr-1 inline text-neon" /> : <XCircle size={14} className="mr-1 inline text-bad" />}<b className="text-white">{r.title}</b> <span className="text-muted">{r.message}</span></div>)}
           {!res.results.length && !res.settingsOff.length && <div className="text-muted">Nothing to undo: TWECD has no changes active on this PC.</div>}
           <div className="mt-3 rounded-xl border border-neon/30 bg-neon/[0.05] p-3 text-[#d9f5d0]">
-            <b className="text-white">Next:</b> restart the PC once (some settings need it). Then open Fortnite, empty 1v1, stand still, and run Benchmark → "1v1". That is your clean baseline; the goals card compares it to 650 / 400 / 800.
-            <button className="btn-ghost ml-3 !py-1 text-xs" onClick={onBenchmark}>Open Benchmark</button>
+            <b className="text-white">Next, in this order:</b>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+              <li><b className="text-white">Restart the PC</b> (HAGS and visual effects only go back after a restart).</li>
+              <li>Fortnite → empty 1v1 → stand still → <button className="underline hover:text-white" onClick={onBenchmark}>Benchmark "1v1"</button>: your clean baseline.</li>
+              <li>Experiments Lab → <button className="underline hover:text-white" onClick={onLab}>FIND WHAT HELPS</button>: TWECD adds each change back one at a time and keeps only measured winners.</li>
+            </ol>
           </div>
         </div>
       )}

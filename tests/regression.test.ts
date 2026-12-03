@@ -100,3 +100,44 @@ describe('Regression Finder: run logic', () => {
     expect(opt.calls.apply).toEqual([]); // re-applying HAGS needs a restart: left to the user
   });
 });
+
+const { addExperiments } = await import('../electron/services/experiments');
+describe('Find what helps (add one change at a time)', () => {
+  it('offers only live changes that are not applied and not harmful', () => {
+    const ids = addExperiments([{ id: 'power-plan-high', title: '', detail: '' }], ['game-mode-on']).map((d) => d.id);
+    expect(ids).not.toContain('add:power-plan-high');
+    expect(ids).not.toContain('add:game-mode-on');
+    expect(ids).toContain('add:game-capture-off');
+    expect(ids.every((i) => !/hags|visual|fortnite-max-fps|clean-temp/.test(i))).toBe(true);
+  });
+  it('IPC accepts only addable ids', () => {
+    expect(ExpRunSchema.parse({ id: 'add:power-plan-high', phase: 'A' }).id).toBe('add:power-plan-high');
+    expect(() => ExpRunSchema.parse({ id: 'add:clean-temp-files', phase: 'A' })).toThrow();
+    expect(() => ExpRunSchema.parse({ id: 'add:disable-defender', phase: 'A' })).toThrow();
+  });
+  it('measured gain -> change stays applied', async () => {
+    const opt = fakeOpt([]); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:power-plan-high', 'A', noop, 3, 1);
+    fpsQueue = [560, 561, 562]; const st = await l.runPhase('add:power-plan-high', 'B', noop, 3, 1);
+    expect(st.verdict?.status).toBe('improved'); expect(st.applied).toBe(true);
+    expect(opt.applied.has('power-plan-high')).toBe(true); expect(opt.calls.restore).toEqual([]);
+  });
+  it('no gain -> removed again', async () => {
+    const opt = fakeOpt([]); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:game-mode-on', 'A', noop, 3, 1);
+    fpsQueue = [501, 500, 502]; const st = await l.runPhase('add:game-mode-on', 'B', noop, 3, 1);
+    expect(st.verdict?.status).toBe('same'); expect(opt.applied.has('game-mode-on')).toBe(false);
+  });
+  it('failed measurement in B -> removed again', async () => {
+    const opt = fakeOpt([]); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:game-mode-on', 'A', noop, 3, 1);
+    fpsQueue = [];
+    await expect(l.runPhase('add:game-mode-on', 'B', noop, 3, 1)).rejects.toThrow(/not measured/);
+    expect(opt.applied.has('game-mode-on')).toBe(false);
+  });
+  it('phase A removes the change if it is on, so A is really "without"', async () => {
+    const opt = fakeOpt(['game-mode-on']); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:game-mode-on', 'A', noop, 3, 1);
+    expect(opt.applied.has('game-mode-on')).toBe(false);
+  });
+});

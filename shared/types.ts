@@ -280,15 +280,18 @@ export type BenchScenario = 'creative-freebuild' | 'build-fight' | '1v1' | 'relo
 export type StaticExpId = 'pcore-affinity' | 'priority-high' | 'fn-mesh-low' | 'fn-replays-off' | 'fn-predownload' | 'nv-power-max' | 'nv-shader-cache' | 'view-distance-near' | 'reflex-off' | 'memory-integrity-off' | 'ecores-off' | 'ht-off';
 /** Regression Finder: `revert:<id>` measures FPS WITH a TWECD change (A) vs WITHOUT it (B). */
 export type RevertExpId = `revert:${OptimizationId}` | 'revert:all';
-export type ExpId = StaticExpId | RevertExpId;
+/** Find what helps: `add:<id>` measures FPS WITHOUT a TWECD change (A) vs WITH it (B); kept only if it measurably helps. */
+export type AddExpId = `add:${OptimizationId}`;
+export type ExpId = StaticExpId | RevertExpId | AddExpId;
 export interface ExpDef {
   id: ExpId; name: string;
   kind: 'software' | 'guided'; // software: TWECD applies/reverts it; guided: the user flips it when asked
   what: string; risk: 'none' | 'low' | 'medium';
   applyStep: string; revertStep: string; restart: boolean;
+  add?: boolean; // Find-what-helps entry: A = without the change, B = with it
   revert?: boolean; // Regression Finder entry: A = with TWECD's change, B = original value
 }
-export interface ExpRun { avgFps: number; low1: number; low01: number | null; stdMs: number | null }
+export interface ExpRun { avgFps: number; low1: number; low01: number | null; stdMs: number | null; pingMs?: number | null; jitterMs?: number | null }
 export interface ExpVerdict { status: 'improved' | 'worse' | 'same' | 'insufficient'; avgGainPct: number | null; low1GainPct: number | null; detail: string }
 export interface ExpState { id: ExpId; a: ExpRun[]; b: ExpRun[]; verdict: ExpVerdict | null; applied: boolean; kept: boolean; updatedAt: number | null; note?: string | null; restored?: boolean }
 export interface ExpProgress { id: ExpId; phase: 'A' | 'B'; run: number; runs: number; elapsedSec: number; durationSec: number }

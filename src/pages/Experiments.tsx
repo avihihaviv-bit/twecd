@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, FlaskConical, Loader2, MinusCircle, RotateCcw, SearchCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, FlaskConical, Loader2, MinusCircle, RotateCcw, SearchCheck, TrendingUp, XCircle } from 'lucide-react';
 import type { ExpDef, ExpId, ExpProgress, ExpRun, ExpState } from '../../shared/types';
 import { api, errMsg, fmt } from '../lib/api';
 import { useApp } from '../lib/store';
@@ -36,17 +36,22 @@ export default function Experiments() {
     await exec(d, phase);
     load();
   };
+  const addDefs = defs.filter((d) => d.add);
   const revDefs = defs.filter((d) => d.revert);
-  const labDefs = defs.filter((d) => !d.revert);
+  const labDefs = defs.filter((d) => !d.revert && !d.add);
   const liveRev = revDefs.filter((d) => d.kind === 'software' && d.id !== 'revert:all');
-  const testAll = async () => {
-    if (!confirm(`TWECD will test ${liveRev.length} of its own Windows changes one by one (about 2 minutes each, ${liveRev.length * 2} minutes total).\n\nKeep Fortnite open in the empty 1v1 map and stand still in the same spot the whole time. Every change that does not cost FPS is put back automatically.`)) return;
-    for (let i = 0; i < liveRev.length; i++) {
-      setQueue({ i: i + 1, n: liveRev.length, name: liveRev[i].name });
-      if (!(await exec(liveRev[i], 'A')) || !(await exec(liveRev[i], 'B'))) break;
+  const addTodo = addDefs.filter((d) => !states[d.id]?.verdict);
+  const runQueue = async (list: ExpDef[], text: string) => {
+    if (!list.length || !confirm(`${text}\n\n${list.length} test${list.length > 1 ? 's' : ''}, about 2 minutes each (${list.length * 2} minutes total). Keep Fortnite open in the empty 1v1 map and stand still in the same spot the whole time.`)) return;
+    for (let i = 0; i < list.length; i++) {
+      setQueue({ i: i + 1, n: list.length, name: list[i].name });
+      if (!(await exec(list[i], 'A')) || !(await exec(list[i], 'B'))) break;
     }
     setQueue(null); load();
   };
+  const testAll = () => runQueue(liveRev, 'TWECD will test its own applied Windows changes one by one. Every change that does not cost FPS is put back automatically.');
+  const findHelps = () => runQueue(addTodo, 'TWECD will add its safe Windows changes one at a time, measure each, and KEEP only the ones that measurably raise FPS or 1% lows on your PC. Everything else is removed again.');
+  const helped = addDefs.filter((d) => states[d.id]?.verdict?.status === 'improved' && states[d.id]?.applied);
   const found = revDefs.filter((d) => d.id !== 'revert:all' && states[d.id]?.verdict?.status === 'improved' && states[d.id]?.restored);
   const keep = async (id: ExpId, k: boolean) => { const r = await api().expKeep({ id, keep: k }); setMsg((m) => ({ ...m, [id]: { ok: r.ok, text: r.message } })); load(); };
   const reset = async (id: ExpId) => { await api().expReset(id); load(); };
@@ -63,6 +68,26 @@ export default function Experiments() {
           <Badge tone={fpsOk ? 'good' : 'warn'}>{fpsOk ? 'FPS CAPTURE OK' : info?.isAdmin ? 'WAITING FOR FPS' : 'FPS CAPTURE NEEDS ADMIN'}</Badge>
         </div>
       </div>
+
+      {addDefs.length > 0 && (
+        <Card className="mb-6" title={<span className="flex items-center gap-2"><TrendingUp size={15} className="text-neon" /> FIND WHAT HELPS ON YOUR PC</span>}>
+          <p className="text-sm text-[#cfc3e3]">Starts from your PC as it is now and adds each safe TWECD Windows change <b className="text-white">one at a time</b>: A = without it, B = with it. It stays only if FPS or 1% lows are measurably better (at least 3%, beyond run-to-run noise). Ping and jitter are measured in the same runs and shown, never claimed.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button className="btn-primary" disabled={!!running || !fnRunning || addTodo.length === 0} onClick={findHelps}>{queue ? <Loader2 size={15} className="animate-spin" /> : null}FIND WHAT HELPS ({addTodo.length})</button>
+            {queue && <span className="text-sm text-[#cfc3e3]">Testing {queue.i}/{queue.n}: <b className="text-white">{queue.name}</b>. Stay in the same spot.</span>}
+            {!fnRunning && <span className="text-xs text-warn">Start Fortnite first (empty 1v1, stand still). Nothing is measured without the game running.</span>}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+            {addDefs.map((d) => { const st = states[d.id]; const v = st?.verdict; return (
+              <div key={d.id} className={`rounded-lg border px-3 py-2 ${v?.status === 'improved' && st?.applied ? 'border-neon/40 bg-neon/[0.05]' : 'border-line bg-panel2/60'}`}>
+                <div className="font-semibold text-white">{d.name.replace(/^With: /, '')}</div>
+                <div className="text-muted">{!v ? 'Not tested yet' : v.status === 'improved' && st?.applied ? `KEPT · ${v.detail}` : v.status === 'insufficient' ? 'Not enough data' : 'No gain: removed'}</div>
+              </div>
+            ); })}
+          </div>
+          {helped.length > 0 && <div className="mt-3 text-sm text-neon2"><CheckCircle2 size={14} className="mr-1 inline" />Kept on your PC: {helped.map((d) => d.name.replace(/^With: /, '')).join(', ')}</div>}
+        </Card>
+      )}
 
       <Card className="mb-6" title={<span className="flex items-center gap-2"><SearchCheck size={15} className="text-neon" /> REGRESSION FINDER: did one of TWECD's own changes cost you FPS?</span>}>
         <div className="space-y-2 text-sm text-[#cfc3e3]">
@@ -90,6 +115,7 @@ export default function Experiments() {
       </Card>
 
       {revDefs.length > 0 && <div className="mb-8 space-y-4">{revDefs.map((d, i) => renderDef(d, i))}</div>}
+      {addDefs.some((d) => states[d.id]?.a.length) && <div className="mb-8 space-y-4">{addDefs.filter((d) => states[d.id]?.a.length).map((d, i) => renderDef(d, i))}</div>}
       <div className="mb-3 mt-2 font-display text-sm tracking-widest text-purple">EXPERIMENTS: extra changes to try</div>
 
       {winners.length > 0 && (
@@ -109,7 +135,7 @@ export default function Experiments() {
           return (
             <Card key={d.id} title={<span className="flex items-center gap-2"><FlaskConical size={14} className="text-purple" /> {i + 1}. {d.name}</span>}
               right={<div className="flex flex-wrap gap-2">
-                <Badge tone={d.kind === 'software' ? 'info' : 'muted'}>{d.revert ? (d.kind === 'software' ? 'AUTOMATIC' : 'NEEDS A RESTART') : d.kind === 'software' ? 'TWECD APPLIES IT' : 'YOU FLIP IT'}</Badge>
+                <Badge tone={d.kind === 'software' ? 'info' : 'muted'}>{d.add ? 'AUTOMATIC' : d.revert ? (d.kind === 'software' ? 'AUTOMATIC' : 'NEEDS A RESTART') : d.kind === 'software' ? 'TWECD APPLIES IT' : 'YOU FLIP IT'}</Badge>
                 <Badge tone={d.risk === 'none' ? 'good' : d.risk === 'low' ? 'info' : 'warn'}>RISK: {d.risk.toUpperCase()}</Badge>
                 {d.restart && <Badge tone="info">RESTART</Badge>}
               </div>}>
@@ -120,7 +146,7 @@ export default function Experiments() {
               </div>
 
               <div className="mt-4 grid grid-cols-[1fr_1fr_auto] items-stretch gap-3">
-                <PhaseBox label={d.revert ? "A · with TWECD's change" : 'A · without the change'} runs={st?.a ?? []} />
+                <PhaseBox label={d.add ? 'A · your PC now' : d.revert ? "A · with TWECD's change" : 'A · without the change'} runs={st?.a ?? []} />
                 <PhaseBox label={d.revert ? 'B · your original value' : 'B · with the change'} runs={st?.b ?? []} />
                 <div className="flex w-[190px] flex-col gap-2">
                   <button className="btn-ghost" disabled={!!running || !fnRunning} onClick={() => runPhase(d, 'A')}>{busy && running?.phase === 'A' ? <Loader2 size={15} className="animate-spin" /> : null}Phase A (3 runs)</button>
@@ -134,10 +160,10 @@ export default function Experiments() {
               {v && (
                 <div className={`mt-4 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm ${v.status === 'improved' ? 'border-neon/40 bg-neon/[0.05]' : v.status === 'worse' ? 'border-bad/40 bg-bad/[0.05]' : 'border-line bg-panel2/60'}`}>
                   {v.status === 'improved' ? <CheckCircle2 className="text-neon" /> : v.status === 'worse' ? <XCircle className="text-bad" /> : <MinusCircle className="text-muted" />}
-                  <div className="flex-1"><b className={v.status === 'improved' ? 'text-neon' : v.status === 'worse' ? 'text-bad' : 'text-white'}>{d.revert && v.status === 'improved' ? 'FASTER WITHOUT IT' : d.revert && v.status !== 'insufficient' ? 'NOT THE CAUSE' : v.status === 'improved' ? 'IMPROVED' : v.status === 'worse' ? 'WORSE' : v.status === 'same' ? 'NO MEASURABLE DIFFERENCE' : 'NOT ENOUGH DATA'}</b> <span className="text-[#cfc3e3]">{v.detail}</span>
-                    <div className="text-xs text-muted">{d.revert ? (st?.note ?? '') : d.kind === 'software' ? (v.status === 'improved' ? 'Applied to the running Fortnite. Tick "keep" to re-apply it on every launch.' : 'Reverted automatically.') : v.status === 'improved' ? 'Keep the change if the trade-off is worth it to you.' : `Undo it: ${d.revertStep}`}</div>
+                  <div className="flex-1"><b className={v.status === 'improved' ? 'text-neon' : v.status === 'worse' ? 'text-bad' : 'text-white'}>{d.add ? (v.status === 'improved' ? 'HELPS: KEPT' : v.status === 'insufficient' ? 'NOT ENOUGH DATA' : 'NO GAIN: REMOVED') : d.revert && v.status === 'improved' ? 'FASTER WITHOUT IT' : d.revert && v.status !== 'insufficient' ? 'NOT THE CAUSE' : v.status === 'improved' ? 'IMPROVED' : v.status === 'worse' ? 'WORSE' : v.status === 'same' ? 'NO MEASURABLE DIFFERENCE' : 'NOT ENOUGH DATA'}</b> <span className="text-[#cfc3e3]">{v.detail}</span>
+                    <div className="text-xs text-muted">{d.revert || d.add ? (st?.note ?? '') : d.kind === 'software' ? (v.status === 'improved' ? 'Applied to the running Fortnite. Tick "keep" to re-apply it on every launch.' : 'Reverted automatically.') : v.status === 'improved' ? 'Keep the change if the trade-off is worth it to you.' : `Undo it: ${d.revertStep}`}</div>
                   </div>
-                  {v.status === 'improved' && d.kind === 'software' && !d.revert && (
+                  {v.status === 'improved' && d.kind === 'software' && !d.revert && !d.add && (
                     <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="accent-[#39FF14]" checked={!!st?.kept} onChange={(e) => keep(d.id, e.target.checked)} />Keep (apply every launch)</label>
                   )}
                 </div>
@@ -157,6 +183,7 @@ function PhaseBox({ label, runs }: { label: string; runs: ExpRun[] }) {
         <>
           <div className="num mt-1 text-2xl font-bold text-white">{fmt(mean(runs.map((r) => r.avgFps)))} <span className="text-sm font-normal text-muted">avg FPS</span></div>
           <div className="num text-xs text-[#cfc3e3]">1% low {fmt(mean(runs.map((r) => r.low1)))} · runs: {runs.map((r) => Math.round(r.avgFps)).join(' / ')}</div>
+          {runs.some((r) => r.pingMs != null) && <div className="num text-xs text-muted">ping {fmt(mean(runs.filter((r) => r.pingMs != null).map((r) => r.pingMs!)))} ms · jitter {fmt(mean(runs.filter((r) => r.jitterMs != null).map((r) => r.jitterMs!)), 1)} ms</div>}
         </>
       )}
     </div>
