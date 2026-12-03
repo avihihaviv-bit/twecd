@@ -54,7 +54,7 @@ const NOT_REVERTABLE = ['close-background-apps', 'clean-temp-files', 'startup-ap
 const REVERT_RE = new RegExp(`^revert:(all|${OptId.options.filter((o) => !NOT_REVERTABLE.includes(o)).join('|')})$`);
 export const RevertExpIdSchema = z.string().max(64).regex(REVERT_RE).transform((s) => s as `revert:${z.infer<typeof OptId>}` | 'revert:all');
 // Only changes that take effect while Fortnite runs can be added back and measured automatically.
-const ADDABLE = ['power-plan-high', 'game-mode-on', 'game-capture-off', 'background-recording-off', 'fortnite-power-throttling-off', 'usb-selective-suspend-off', 'pcie-aspm-off', 'pointer-precision-off', 'delivery-optimization-p2p-off'];
+const ADDABLE = ['power-plan-high', 'game-mode-on', 'game-capture-off', 'background-recording-off', 'fortnite-power-throttling-off', 'usb-selective-suspend-off', 'pcie-aspm-off', 'pointer-precision-off', 'delivery-optimization-p2p-off', 'hags-on', 'fortnite-gpu-preference', 'windowed-optimizations-on'];
 export const AddExpIdSchema = z.string().max(64).regex(new RegExp(`^add:(${ADDABLE.join('|')})$`)).transform((s) => s as `add:${z.infer<typeof OptId>}`);
 export const ExpIdSchema = z.union([StaticExpIdSchema, RevertExpIdSchema, AddExpIdSchema]);
 export const ExpRunSchema = z.object({ id: ExpIdSchema, phase: z.enum(['A', 'B']) });

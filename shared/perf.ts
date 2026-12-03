@@ -37,6 +37,7 @@ export function evaluateGoal(goal: FpsGoal, results: BenchmarkResult[]): GoalEva
 const COND_LABELS: [keyof BenchConditions, string, boolean][] = [
   ['nvidiaDriver', 'NVIDIA driver', true], ['fortniteBuild', 'Fortnite version', true], ['powerPlan', 'Power plan', false],
   ['fortniteProfile', 'Fortnite settings profile', false], ['frameCap', 'Fortnite frame-rate limit', false], ['displayHz', 'Refresh rate', false], ['admin', 'FPS capture mode (admin)', false],
+  ['hags', 'Hardware-accelerated GPU scheduling', false], ['appVersion', 'TWECD version', false],
 ];
 /** What differs between two runs. `external` = changes TWECD did not make (driver/game update): the comparison is not fair. */
 export function conditionsDiff(a: BenchmarkResult, b: BenchmarkResult): { changes: { field: string; a: string; b: string; external: boolean }[]; scenarioDiffers: boolean; fair: boolean } {

@@ -30,7 +30,7 @@ export default function Experiments() {
   const runPhase = async (d: ExpDef, phase: 'A' | 'B') => {
     const st = states[d.id];
     if (phase === 'B' && d.kind === 'guided') {
-      const step = d.revert ? (st?.restored ? 'Your original value is active. Make sure you restarted as asked and are back in the same spot.' : d.applyStep) : d.applyStep;
+      const step = d.revert || d.add ? (st?.restored ? 'Your original value is active. Make sure you restarted as asked and are back in the same spot.' : d.applyStep) : d.applyStep;
       if (!confirm(`Before phase B:\n\n${step}\n\nClick OK to continue.`)) return;
     }
     await exec(d, phase);
@@ -40,7 +40,8 @@ export default function Experiments() {
   const revDefs = defs.filter((d) => d.revert);
   const labDefs = defs.filter((d) => !d.revert && !d.add);
   const liveRev = revDefs.filter((d) => d.kind === 'software' && d.id !== 'revert:all');
-  const addTodo = addDefs.filter((d) => !states[d.id]?.verdict);
+  const addTodo = addDefs.filter((d) => d.kind === 'software' && !states[d.id]?.verdict);
+  const addGuided = addDefs.filter((d) => d.kind === 'guided');
   const runQueue = async (list: ExpDef[], text: string) => {
     if (!list.length || !confirm(`${text}\n\n${list.length} test${list.length > 1 ? 's' : ''}, about 2 minutes each (${list.length * 2} minutes total). Keep Fortnite open in the empty 1v1 map and stand still in the same spot the whole time.`)) return;
     for (let i = 0; i < list.length; i++) {
@@ -115,7 +116,14 @@ export default function Experiments() {
       </Card>
 
       {revDefs.length > 0 && <div className="mb-8 space-y-4">{revDefs.map((d, i) => renderDef(d, i))}</div>}
-      {addDefs.some((d) => states[d.id]?.a.length) && <div className="mb-8 space-y-4">{addDefs.filter((d) => states[d.id]?.a.length).map((d, i) => renderDef(d, i))}</div>}
+      {addDefs.some((d) => d.kind === 'software' && states[d.id]?.a.length) && <div className="mb-8 space-y-4">{addDefs.filter((d) => d.kind === 'software' && states[d.id]?.a.length).map((d, i) => renderDef(d, i))}</div>}
+      {addGuided.length > 0 && (
+        <>
+          <div className="mb-2 font-display text-sm tracking-widest text-purple">CHANGES THAT NEED A RESTART (test them one by one)</div>
+          <p className="mb-3 text-xs text-muted">HAGS only changes after a PC restart; the other two after restarting Fortnite. If your FPS dropped after restarting the PC, test HAGS first.</p>
+          <div className="mb-8 space-y-4">{addGuided.map((d, i) => renderDef(d, i))}</div>
+        </>
+      )}
       <div className="mb-3 mt-2 font-display text-sm tracking-widest text-purple">EXPERIMENTS: extra changes to try</div>
 
       {winners.length > 0 && (

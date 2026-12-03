@@ -312,7 +312,7 @@ function registerIpc() {
     busy.bench = true;
     try {
       const r = await runBenchmark(req, hub, (p) => e.sender.send(IPC.benchProgress, p));
-      r.conditions = await benchConditions({ driver: staticInfo?.gpu.driver ?? null, displayHz: staticInfo?.display?.currentHz ?? null, admin: staticInfo?.isAdmin ?? null }).catch(() => null);
+      r.conditions = await benchConditions({ driver: staticInfo?.gpu.driver ?? null, displayHz: staticInfo?.display?.currentHz ?? null, admin: staticInfo?.isAdmin ?? null, appVersion: app.getVersion() }).catch(() => null);
       const s = benchStore.read(); s.results.unshift(r); s.results = s.results.slice(0, 50); benchStore.write(s);
       return r;
     } finally { busy.bench = false; }

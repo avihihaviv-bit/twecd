@@ -108,7 +108,8 @@ describe('Find what helps (add one change at a time)', () => {
     expect(ids).not.toContain('add:power-plan-high');
     expect(ids).not.toContain('add:game-mode-on');
     expect(ids).toContain('add:game-capture-off');
-    expect(ids.every((i) => !/hags|visual|fortnite-max-fps|clean-temp/.test(i))).toBe(true);
+    expect(ids.every((i) => !/visual|fortnite-max-fps|clean-temp/.test(i))).toBe(true);
+    expect(ids).toContain('add:hags-on'); // restart-type: offered as a guided test
   });
   it('IPC accepts only addable ids', () => {
     expect(ExpRunSchema.parse({ id: 'add:power-plan-high', phase: 'A' }).id).toBe('add:power-plan-high');
@@ -139,5 +140,33 @@ describe('Find what helps (add one change at a time)', () => {
     const opt = fakeOpt(['game-mode-on']); const l = lab(opt);
     fpsQueue = [500, 502, 501]; await l.runPhase('add:game-mode-on', 'A', noop, 3, 1);
     expect(opt.applied.has('game-mode-on')).toBe(false);
+  });
+});
+
+const { conditionsDiff } = await import('../shared/perf');
+describe('Restart-type forward tests (HAGS)', () => {
+  it('step 1 turns it on and asks for a restart without measuring; step 2 measures', async () => {
+    const opt = fakeOpt([]); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:hags-on', 'A', noop, 3, 1);
+    const s1 = await l.runPhase('add:hags-on', 'B', noop, 3, 1);
+    expect(s1.restored).toBe(true); expect(s1.b).toEqual([]); expect(s1.note).toMatch(/Restart the PC/);
+    expect(opt.applied.has('hags-on')).toBe(true);
+    fpsQueue = [560, 562, 561]; const s2 = await l.runPhase('add:hags-on', 'B', noop, 3, 1);
+    expect(s2.verdict?.status).toBe('improved'); expect(opt.applied.has('hags-on')).toBe(true);
+  });
+  it('no gain -> restored and tells to restart again', async () => {
+    const opt = fakeOpt([]); const l = lab(opt);
+    fpsQueue = [500, 502, 501]; await l.runPhase('add:hags-on', 'A', noop, 3, 1);
+    await l.runPhase('add:hags-on', 'B', noop, 3, 1);
+    fpsQueue = [501, 500, 502]; const s = await l.runPhase('add:hags-on', 'B', noop, 3, 1);
+    expect(s.verdict?.status).toBe('same'); expect(opt.applied.has('hags-on')).toBe(false); expect(s.note).toMatch(/Restart the PC/);
+  });
+  it('schema accepts the restart-type ids', () => expect(ExpRunSchema.parse({ id: 'add:hags-on', phase: 'B' }).id).toBe('add:hags-on'));
+  it('benchmark comparison shows a HAGS and version change', () => {
+    const base = { nvidiaDriver: '621.01', fortniteBuild: 'x', powerPlan: 'p', fortniteProfile: null, frameCap: 0, displayHz: 320, admin: true };
+    const r = (c: object) => ({ scenario: '1v1', conditions: { ...base, ...c } }) as never;
+    const d = conditionsDiff(r({ hags: 'On', appVersion: '1.14.0' }), r({ hags: 'Windows default', appVersion: '1.15.0' }));
+    expect(d.changes.map((c) => c.field)).toEqual(['Hardware-accelerated GPU scheduling', 'TWECD version']);
+    expect(d.fair).toBe(true);
   });
 });

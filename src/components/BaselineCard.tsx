@@ -38,6 +38,7 @@ export function BaselineCard({ onBenchmark, onLab }: { onBenchmark: () => void; 
             <ol className="mt-1 list-decimal space-y-0.5 pl-5">
               <li><b className="text-white">Restart the PC</b> (HAGS and visual effects only go back after a restart).</li>
               <li>Fortnite → empty 1v1 → stand still → <button className="underline hover:text-white" onClick={onBenchmark}>Benchmark "1v1"</button>: your clean baseline.</li>
+              <li>If FPS was higher <i>before</i> the restart, HAGS may be the reason: test it in Experiments Lab → "With: Turn on Hardware-accelerated GPU scheduling" (needs one restart).</li>
               <li>Experiments Lab → <button className="underline hover:text-white" onClick={onLab}>FIND WHAT HELPS</button>: TWECD adds each change back one at a time and keeps only measured winners.</li>
             </ol>
           </div>

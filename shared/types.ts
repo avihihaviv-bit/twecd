@@ -226,7 +226,7 @@ export interface BenchmarkResult {
   conditions?: BenchConditions | null;
 }
 /** Test conditions recorded with every benchmark, so before/after comparisons are fair. */
-export interface BenchConditions { nvidiaDriver: string | null; fortniteBuild: string | null; powerPlan: string | null; fortniteProfile: string | null; frameCap: number | null; displayHz: number | null; admin: boolean | null }
+export interface BenchConditions { appVersion?: string | null; hags?: string | null; nvidiaDriver: string | null; fortniteBuild: string | null; powerPlan: string | null; fortniteProfile: string | null; frameCap: number | null; displayHz: number | null; admin: boolean | null }
 
 export type GoalKind = 'avg' | 'peak';
 export interface FpsGoal { id: string; label: string; scenario: BenchScenario; kind: GoalKind; target: number; stable: boolean }

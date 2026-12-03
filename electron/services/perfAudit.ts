@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { BenchConditions, LaunchArgsReport, StabilityReport } from '../../shared/types';
 import { classifyArg, parseLaunchArgs, parseStability, splitArgs } from '../../shared/perf';
 import { isWin, run } from './exec';
-import { activeSchemeGuid, listPowerSchemes } from './windows';
+import { activeSchemeGuid, listPowerSchemes, regQuery } from './windows';
 import { readFortniteConfig } from './fortniteFiles';
 
 /** Read-only: counts WHEA hardware errors, Fortnite crashes and unexpected shutdowns (last N days). */
@@ -37,12 +37,22 @@ export function launchArgsReport(): LaunchArgsReport {
 }
 
 /** Snapshot of everything that can change FPS without TWECD: recorded with every benchmark. */
-export async function benchConditions(o: { driver: string | null; displayHz: number | null; admin: boolean | null }): Promise<BenchConditions> {
+/** HAGS as Windows has it configured (takes effect after a restart). */
+export async function hagsState(): Promise<string | null> {
+  if (!isWin) return null;
+  const v = await regQuery('HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode');
+  if (!v) return 'Windows default';
+  const n = parseInt(v.data, 16);
+  return n === 2 ? 'On' : n === 1 ? 'Off' : `value ${v.data}`;
+}
+
+export async function benchConditions(o: { driver: string | null; displayHz: number | null; admin: boolean | null; appVersion?: string | null }): Promise<BenchConditions> {
   let powerPlan: string | null = null;
   try { const g = await activeSchemeGuid(); powerPlan = (await listPowerSchemes()).find((s) => s.guid === g)?.name ?? g; } catch { /* unknown */ }
   let fortniteProfile: string | null = null; let frameCap: number | null = null;
   try { const f = readFortniteConfig(); fortniteProfile = f.found ? f.profile ?? 'custom' : null; frameCap = f.frameRateLimit ?? null; } catch { /* unknown */ }
-  return { nvidiaDriver: o.driver, fortniteBuild: fortniteBuild(), powerPlan, fortniteProfile, frameCap, displayHz: o.displayHz, admin: o.admin };
+  const hags = await hagsState().catch(() => null);
+  return { appVersion: o.appVersion ?? null, hags, nvidiaDriver: o.driver, fortniteBuild: fortniteBuild(), powerPlan, fortniteProfile, frameCap, displayHz: o.displayHz, admin: o.admin };
 }
 
 export function fortniteBuild(): string | null {

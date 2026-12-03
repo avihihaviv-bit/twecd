@@ -117,19 +117,23 @@ export function revertExperiments(restorable: RestorableItem[], withState: ExpId
 // ---------- Find what helps: add one TWECD change at a time, keep only measured winners ----------
 export const isAddId = (id: ExpId): id is AddExpId => id.startsWith('add:');
 const addTarget = (id: AddExpId) => id.slice('add:'.length) as OptimizationId;
+/** Changes that only take effect after a restart (PC or Fortnite): tested with a guided step. */
+export const ADD_RESTART: OptimizationId[] = ['hags-on', 'fortnite-gpu-preference', 'windowed-optimizations-on'];
 export function addDef(id: AddExpId): ExpDef {
   const t = addTarget(id);
+  const r = ADD_RESTART.includes(t) ? RESTART_REVERT[t] : undefined;
   return {
-    id, add: true, name: `With: ${TITLES[t]}`, kind: 'software', risk: 'none', restart: false,
+    id, add: true, name: `With: ${TITLES[t]}`, kind: r ? 'guided' : 'software', risk: 'none', restart: !!r,
     what: 'Does this TWECD change help on YOUR PC? A = your PC as it is now, B = with the change. It is kept only if FPS or 1% lows are measurably better; otherwise TWECD removes it again.',
-    applyStep: 'TWECD applies it automatically for phase B.', revertStep: 'If it does not measurably help, TWECD restores your original value automatically.',
+    applyStep: r ? `Click Phase B: TWECD turns it on. ${r.after}` : 'TWECD applies it automatically for phase B.',
+    revertStep: r ? 'If it does not measurably help, TWECD restores your original value (restart once more so it takes effect).' : 'If it does not measurably help, TWECD restores your original value automatically.',
   };
 }
 /** Live changes that are not applied and not proven harmful: candidates to add back and measure. */
 export function addExperiments(restorable: RestorableItem[], harmful: OptimizationId[], withState: ExpId[] = []): ExpDef[] {
   const applied = new Set(restorable.map((r) => r.id));
   const tested = new Set(withState.filter(isAddId).map(addTarget));
-  return LIVE_REVERT.filter((i) => (!applied.has(i) || tested.has(i)) && !harmful.includes(i)).map((i) => addDef(`add:${i}`));
+  return [...LIVE_REVERT, ...ADD_RESTART].filter((i) => (!applied.has(i) || tested.has(i)) && !harmful.includes(i)).map((i) => addDef(`add:${i}`));
 }
 
 export interface RevertOptimizer {
@@ -235,14 +239,29 @@ export class ExperimentsLab {
     if (!this.opt) throw new Error('Not available.');
     if (!isWin) throw new Error('Windows only: there are no Windows settings to test on this system.');
     const t = addTarget(id); const opt = this.opt;
-    const pid = this.fortnitePid();
-    if (!pid) throw new Error('Start Fortnite first, go to the empty 1v1 map and stand still in the same spot.');
+    const guided = ADD_RESTART.includes(t);
     const isApplied = () => opt.restorable().some((r) => r.id === t);
     const remove = async () => { if (isApplied()) { const r = await opt.restore([t]); if (r.some((x) => x.status !== 'success')) throw new Error(`Could not restore your original value: ${r.map((x) => x.message).join('; ')}`); } };
+    // Restart-type change, phase B step 1: turn it on now; it is measured after the restart.
+    if (guided && phase === 'B' && !this.blank(id).restored) {
+      const st0 = this.blank(id);
+      if (!st0.a.length) throw new Error('Run Phase A first (your PC as it is now).');
+      this.busy = true;
+      try {
+        const r = await opt.apply({ ids: [t], skipRestorePoint: true });
+        if (r.results[0]?.status !== 'success') throw new Error(`Could not apply it: ${r.results[0]?.message ?? 'unknown error'}`);
+        st0.restored = true; st0.note = `Turned on. ${RESTART_REVERT[t]!.after}`;
+        this.saveState(st0); this.log(`Find what helps: ${TITLES[t]}`, 'Turned on for phase B (restart needed).');
+        return st0;
+      } finally { this.busy = false; }
+    }
+    const pid = this.fortnitePid();
+    if (!pid) throw new Error('Start Fortnite first, go to the empty 1v1 map and stand still in the same spot.');
+    if (guided && phase === 'A' && isApplied()) throw new Error('It is on right now. Restore it (Restore & Backup page), restart as needed, then run Phase A so A is really "without".');
     this.busy = true;
     try {
       if (phase === 'A') await remove();
-      else {
+      else if (!guided) {
         if (!this.blank(id).a.length) throw new Error('Run Phase A first (your PC as it is now).');
         const r = await opt.apply({ ids: [t], skipRestorePoint: true });
         if (r.results[0]?.status !== 'success') throw new Error(`Could not apply it: ${r.results[0]?.message ?? 'unknown error'}`);
@@ -251,11 +270,12 @@ export class ExperimentsLab {
       try { results = await this.measure(id, phase, onProgress, runs, seconds); }
       catch (e) { if (phase === 'B') await remove().catch(() => undefined); throw e; }
       const st = this.blank(id);
-      if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; st.note = null; }
+      if (phase === 'A') { st.a = results; st.b = []; st.verdict = null; st.applied = false; st.note = null; st.restored = false; }
       else {
-        st.b = results; st.verdict = verdict(st.a, st.b);
+        st.b = results; st.verdict = verdict(st.a, st.b); st.restored = false;
+        const again = guided ? ` ${t === 'hags-on' ? 'Restart the PC' : 'Restart Fortnite'} once so your original value takes effect.` : '';
         if (st.verdict.status === 'improved') { st.applied = true; st.note = 'Measured gain on your PC: KEPT.'; }
-        else { await remove(); st.applied = false; st.note = 'No measurable gain on your PC: removed again (your original value is back).'; }
+        else { await remove(); st.applied = false; st.note = `No measurable gain on your PC: removed again (your original value is back).${again}`; }
         this.log(`Find what helps: ${TITLES[t]}`, `${st.verdict.detail} ${st.note}`);
       }
       this.saveState(st);
