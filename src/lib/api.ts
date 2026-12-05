@@ -55,6 +55,7 @@ export interface TwecdApi {
   biosReport(): Promise<BiosReport>;
   stability(): Promise<StabilityReport>;
   baseline(): Promise<BaselineResult>;
+  diagReport(): Promise<{ text: string; file: string | null }>;
   launchArgs(): Promise<LaunchArgsReport>;
   benchRun(req: BenchmarkRequest): Promise<BenchmarkResult>;
   onBenchProgress(cb: (p: BenchmarkProgress) => void): Off;

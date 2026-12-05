@@ -1,0 +1,55 @@
+import type { BenchmarkResult, BiosReport, FortniteConfigReport, LaunchArgsReport, LiveMetrics, RestorableItem, SessionSummary, Settings, StabilityReport, StaticInfo } from '../../shared/types';
+
+export interface ReportInput {
+  version: string; info: StaticInfo | null; settings: Settings; restorable: RestorableItem[];
+  fortnite: FortniteConfigReport | null; hags: string | null; powerPlan: string | null;
+  bios: BiosReport | null; stability: StabilityReport | null; launch: LaunchArgsReport | null;
+  live: LiveMetrics | null; session: SessionSummary | null; benches: BenchmarkResult[]; harmful: string[];
+}
+
+const r0 = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '-' : String(Math.round(v)));
+
+/** Plain-text report the user can paste to support. No user name, paths or network addresses. */
+export function buildReport(i: ReportInput, home = ''): string {
+  const L: string[] = [];
+  const s = i.info;
+  L.push(`TWECD REPORT v${i.version}  ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
+  L.push('', '== PC ==');
+  L.push(`CPU: ${s?.cpu.model ?? '-'} (${s?.cpu.logicalCores ?? '-'} threads)  GPU: ${s?.gpu.name ?? '-'} driver ${s?.gpu.driver ?? '-'}`);
+  L.push(`RAM: ${s ? Math.round(s.ram.totalMB / 1024) : '-'} GB @ ${s?.ram.modules[0]?.speedMHz ?? '-'} MT/s  XMP: ${i.bios?.xmp ?? '-'}  ReBAR: ${i.bios?.rebar ?? '-'}  BIOS: ${i.bios?.biosVersion ?? '-'} ${i.bios?.biosDate ?? ''}`);
+  L.push(`Display: ${s?.display?.currentHz ?? '-'} Hz  Admin: ${s?.isAdmin ?? '-'}  PresentMon: ${s?.presentMon.available ?? '-'}`);
+  L.push(`Power plan: ${i.powerPlan ?? '-'}  HAGS: ${i.hags ?? '-'}`);
+  L.push('', '== TWECD STATE ==');
+  L.push(`Auto Mode: ${i.settings.autoMode}  Auto lock: ${i.settings.autoLock}  Auto-Boost: ${i.settings.autoBoost}  Record matches: ${i.settings.recordMatches}  Kept experiments: ${i.settings.expKeep.join(', ') || 'none'}`);
+  L.push(`TWECD changes active now: ${i.restorable.map((r) => r.id).join(', ') || 'none'}`);
+  L.push(`Proven harmful (kept off): ${i.harmful.join(', ') || 'none'}`);
+  L.push('', '== FORTNITE SETTINGS FILE ==');
+  if (!i.fortnite?.found) L.push('not found');
+  else {
+    L.push(`Profile: ${i.fortnite.profile ?? 'custom'}  Frame limit: ${i.fortnite.frameRateLimit ?? '-'}`);
+    for (const x of i.fortnite.settings) L.push(`${x.ok === false ? '[X]' : x.ok ? '[ok]' : '[ ]'} ${x.label}: ${x.current ?? '-'}`);
+  }
+  L.push(`Launch args: ${i.launch?.found ? (i.launch.raw || 'none') : 'not checked'}`);
+  L.push('', '== LIVE NOW ==');
+  const lv = i.live;
+  L.push(lv ? `Fortnite: ${lv.fortnite.running}  FPS: ${r0(lv.fps?.fps)}  1%: ${r0(lv.fps?.low1)}  CPU ${r0(lv.cpu.usage)}% max core ${r0(Math.max(0, ...lv.cpu.perCore))}%  clock ${r0(lv.cpu.effectiveClockMHz)} MHz  temp ${r0(lv.cpu.tempC)}C  GPU ${r0(lv.gpu?.usage)}% ${r0(lv.gpu?.tempC)}C ${r0(lv.gpu?.clockMHz)} MHz  RAM ${r0(lv.ram.percent)}%${lv.hw ? `  pkg ${r0(lv.hw.packagePower)} W PL1 ${r0(lv.hw.pl1)} PL2 ${r0(lv.hw.pl2)} thermal-thr ${r0(lv.hw.thermalThrottle)} power-thr ${r0(lv.hw.powerThrottle)}` : ''}` : 'no data');
+  L.push('', '== LAST MATCH ==');
+  const se = i.session;
+  if (!se || se.avgFps === null) L.push('no measured match ("Record every match" off or no admin)');
+  else {
+    L.push(`${Math.round(se.durationSec / 60)} min  avg ${r0(se.avgFps)}  1% ${r0(se.low1)}  max ${r0(se.maxFps)}  min ${r0(se.minFps)}  stability ${r0(se.stabilityScore)}`);
+    for (const l of se.loads) L.push(`  ${l.label}: ${l.seconds}s avg ${r0(l.avgFps)} CPU ${r0(l.avgCpu)}% GPU ${r0(l.avgGpu)}%`);
+    for (const d of se.diagnosis.slice(0, 3)) L.push(`  limit: ${d.title}${d.sharePct !== null ? ` (${Math.round(d.sharePct)}%)` : ''}`);
+  }
+  L.push('', '== BENCHMARKS (newest first) ==');
+  if (!i.benches.length) L.push('none');
+  for (const b of i.benches.slice(0, 8)) {
+    const c = b.conditions;
+    L.push(`${new Date(b.ts).toISOString().slice(0, 16).replace('T', ' ')} ${b.scenario ?? '-'} "${b.label}" avg ${r0(b.avgFps)} 1% ${r0(b.low1)} max ${r0(b.maxFps)} CPU ${r0(b.avgCpu)}% GPU ${r0(b.avgGpu)}% ping ${r0(b.pingAvg)}${c ? ` | v${c.appVersion ?? '-'} drv ${c.nvidiaDriver ?? '-'} fn ${c.fortniteBuild ?? '-'} plan ${c.powerPlan ?? '-'} HAGS ${c.hags ?? '-'} profile ${c.fortniteProfile ?? '-'}` : ''}`);
+  }
+  L.push('', '== STABILITY (30 days) ==');
+  L.push(i.stability?.available ? `WHEA ${i.stability.whea.count}  Fortnite crashes ${i.stability.fortniteCrashes.count}  unexpected shutdowns ${i.stability.unexpectedShutdowns.count}` : 'not available');
+  let text = L.join('\n');
+  if (home) text = text.split(home).join('~');
+  return text.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>');
+}

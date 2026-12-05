@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { IPC } from '../shared/ipc';
 import type { BenchmarkResult, BiosReport, ChangeLogEntry, Settings, StaticInfo } from '../shared/types';
@@ -26,6 +27,7 @@ import { parseBar1TotalMB, rebarEnabled } from './services/nvidiaParse';
 import { xmpActive } from './services/winProbe';
 import { isWin, run } from './services/exec';
 import { runBaseline } from './services/baseline';
+import { buildReport } from './services/diagReport';
 import { benchConditions, launchArgsReport, stabilityReport } from './services/perfAudit';
 import { DEFAULT_GOALS } from '../shared/perf';
 
@@ -291,7 +293,7 @@ function registerIpc() {
   });
   handle(IPC.stability, null, () => stabilityReport(30));
   handle(IPC.launchArgs, null, () => launchArgsReport());
-  handle(IPC.biosReport, null, async (): Promise<BiosReport> => {
+  const biosReport = async (): Promise<BiosReport> => {
     if (!staticInfo) staticInfo = await collectStaticInfo(app.getVersion(), hub.gpu, pmPath());
     const pi = staticInfo.platformInfo; const mod = staticInfo.ram.modules[0];
     const q = isWin ? await run('nvidia-smi', ['-q', '-d', 'MEMORY'], 10000) : null;
@@ -305,6 +307,19 @@ function registerIpc() {
       bar1MB: bar1, rebar: rebarEnabled(bar1, staticInfo.gpu.vramTotalMB), cpuModel: staticInfo.cpu.model,
       pcie: pn && pn.length === 4 ? { genCur: pn[0], genMax: pn[1], widthCur: pn[2], widthMax: pn[3] } : null,
     };
+  };
+  handle(IPC.biosReport, null, biosReport);
+  handle(IPC.diagReport, null, async () => {
+    const [bios, stability, cond] = await Promise.all([biosReport().catch(() => null), stabilityReport(30).catch(() => null), benchConditions({ driver: null, displayHz: null, admin: null }).catch(() => null)]);
+    let fortnite = null; try { fortnite = readFortniteConfig(); } catch { /* none */ }
+    const text = buildReport({
+      version: app.getVersion(), info: staticInfo, settings, restorable: optimizer.restorable(), fortnite, hags: cond?.hags ?? null, powerPlan: cond?.powerPlan ?? null,
+      bios, stability, launch: launchArgsReport(), live: hub.latest, session: hub.getSession().last ?? hub.getSession().current, benches: benchStore.read().results, harmful: lab.harmful(),
+    }, app.getPath('home'));
+    clipboard.writeText(text);
+    let file: string | null = path.join(app.getPath('desktop'), 'TWECD-report.txt');
+    try { fs.writeFileSync(file, text, 'utf8'); } catch { file = null; }
+    return { text, file };
   });
 
   handle(IPC.benchRun, BenchSchema, async (req, e) => {

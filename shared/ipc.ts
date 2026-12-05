@@ -47,6 +47,7 @@ export const IPC = {
   biosReport: 'sys:bios',
   stability: 'sys:stability',
   baseline: 'boost:baseline',
+  diagReport: 'sys:report',
   launchArgs: 'fn:launch-args',
   benchRun: 'bench:run',
   benchProgress: 'bench:progress',
