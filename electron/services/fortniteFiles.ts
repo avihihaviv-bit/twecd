@@ -84,7 +84,8 @@ export function applyFortniteCap(backupDir: string, cap: number): { ok: boolean;
 }
 
 export function currentProfile(): FortniteProfileId | null { try { return detectProfile(readText(fortniteConfigPath()).text); } catch { return null; } }
-export function isDx12(): boolean { try { return /dx12/i.test(readText(fortniteConfigPath()).text.match(/PreferredRHI=(\w+)/i)?.[1] ?? ''); } catch { return false; } }
+/** Full DirectX 12 mode (sm6). Performance mode is also dx12 since v40.10 but uses the es31 feature level. */
+export function isDx12(): boolean { try { const t = readText(fortniteConfigPath()).text; return /dx12/i.test(t.match(/PreferredRHI=(\w+)/i)?.[1] ?? '') && !/PreferredFeatureLevel=es31/i.test(t); } catch { return false; } }
 
 export function applyFortniteProfile(backupDir: string, id: FortniteProfileId, cap?: number): { ok: boolean; message: string; changed: string[] } {
   const p = fortniteConfigPath();

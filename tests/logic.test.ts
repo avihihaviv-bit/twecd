@@ -126,7 +126,9 @@ PreferredFeatureLevel=sm6`;
     expect(by('sg.FoliageQuality').ok).toBeNull();
   });
   it('detects performance mode', () => {
-    expect(analyzeFortniteConfig('PreferredRHI=dx11\nPreferredFeatureLevel=es31', 'x').settings[0].ok).toBe(true);
+    expect(analyzeFortniteConfig('PreferredRHI=dx12\nPreferredFeatureLevel=es31', 'x').settings[0].ok).toBe(true);
+    // DX11 was removed by Epic (v40.10): the old value is flagged so it gets rewritten
+    expect(analyzeFortniteConfig('PreferredRHI=dx11\nPreferredFeatureLevel=es31', 'x').settings[0].ok).toBe(false);
   });
 });
 
@@ -188,7 +190,7 @@ describe('Max FPS profile writer', () => {
     expect(r.text).toContain('SomeOtherKey=Keep');
     expect(r.text).toContain('sg.ShadowQuality=0');
     expect(r.text).toContain('sg.ViewDistanceQuality=2');
-    expect(r.text).toContain('PreferredRHI=dx11');
+    expect(r.text).toContain('PreferredRHI=dx12');
     expect(r.text).toContain('PreferredFeatureLevel=es31');
     expect(r.text.split('\r\n').every((l) => !l.includes('\n'))).toBe(true);
   });

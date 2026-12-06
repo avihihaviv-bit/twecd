@@ -32,9 +32,11 @@ export function analyzeFortniteConfig(text: string, path: string): FortniteConfi
   const level = get('PreferredFeatureLevel');
   const rhi = get('PreferredRHI');
   const perfMode = level !== null ? /es31/i.test(level) : null;
-  const modeName = perfMode ? 'Performance' : rhi ? rhi.toUpperCase() : null;
-  add('PreferredFeatureLevel', 'Rendering Mode', modeName, 'Performance', perfMode === true,
-    'Performance mode gives the highest FPS on this hardware and lowers VRAM use. It is the only realistic path toward very high frame rates (500+).');
+  const legacy = perfMode === true && rhi !== null && /dx11/i.test(rhi);
+  const modeName = legacy ? 'Performance (old DX11 value)' : perfMode ? 'Performance' : rhi ? rhi.toUpperCase() : null;
+  add('PreferredFeatureLevel', 'Rendering Mode', modeName, 'Performance', perfMode === true && !legacy,
+    legacy ? 'Epic removed DirectX 11 in v40.10. With the old DX11 value Fortnite picks a mode by itself, which may not be Performance. Set Rendering Mode to Performance again (TWECD writes the current DX12 Performance value).'
+      : 'Performance mode gives the highest FPS on this hardware and lowers VRAM use. It is the only realistic path toward very high frame rates (500+).');
 
   const fl = get('FrameRateLimit');
   const flNum = fl === null ? null : parseFloat(fl);
@@ -94,7 +96,8 @@ type Target = { section: string; key: string; value: string; label: string; only
 
 /** Profile for the highest stable FPS on RTX 5060 8GB + i5-14600K. */
 export const MAX_FPS_PROFILE: Target[] = [
-  { section: 'D3DRHIPreference', key: 'PreferredRHI', value: 'dx11', label: 'Rendering Mode: Performance' },
+  // Epic removed DirectX 11 in v40.10: Performance mode is now DX12 + es31 feature level.
+  { section: 'D3DRHIPreference', key: 'PreferredRHI', value: 'dx12', label: 'Rendering Mode: Performance' },
   { section: 'D3DRHIPreference', key: 'PreferredFeatureLevel', value: 'es31', label: 'Rendering Mode: Performance' },
   { section: GUS, key: 'FrameRateLimit', value: '0.000000', label: 'Frame Rate Limit: Unlimited' },
   { section: GUS, key: 'bUseVSync', value: 'False', label: 'VSync: Off' },
@@ -239,7 +242,7 @@ export function detectProfile(text: string): FortniteProfileId | null {
   const vd = parseInt(ini.get('sg.viewdistancequality') ?? 'NaN', 10);
   const heavyOff = ['sg.shadowquality', 'sg.effectsquality', 'sg.postprocessquality'].every((k) => ini.get(k) === '0');
   if (!heavyOff) return null;
-  if (rhi === 'dx12') return 'dx12';
+  if (rhi === 'dx12' && !/es31/i.test(lvl)) return 'dx12'; // full DX12 (sm6); Performance mode is dx12 + es31 since v40.10
   if (!/es31/i.test(lvl)) return null;
   if (vd === 3) return 'competitive';
   if (vd <= 1 && ini.get('sg.texturequality') === '0' && !(cap > 0)) return 'ultra';
