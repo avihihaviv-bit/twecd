@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS: Settings = {
   recordMatches: false,
   autoProfileChosen: false,
   goals: DEFAULT_GOALS,
+  alwaysAdmin: true,
   settingsVersion: 2,
   netTargets: [
     { label: 'Cloudflare DNS', host: '1.1.1.1' },
@@ -180,20 +181,7 @@ function registerIpc() {
   });
   handle(IPC.setVisible, VisibleSchema, (v) => hub.setVisible(v && !win?.isMinimized()));
   handle(IPC.openExternal, ExternalSchema, (url) => shell.openExternal(url));
-  handle(IPC.relaunchAdmin, null, async () => {
-    if (!isWin || !app.isPackaged) return { ok: false, message: 'Only available in the installed Windows app.' };
-    // Free the single-instance lock first, otherwise the elevated copy sees this one and exits immediately.
-    app.releaseSingleInstanceLock();
-    const exe = process.execPath.replace(/'/g, "''");
-    // Waits for the UAC answer: exit 0 = elevated copy started, 1 = user clicked "No".
-    const r = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', `try { Start-Process -FilePath '${exe}' -Verb RunAs -ErrorAction Stop; exit 0 } catch { exit 1 }`], 120000);
-    if (r.code !== 0) {
-      app.requestSingleInstanceLock();
-      return { ok: false, message: 'Administrator permission was not given, so TWECD keeps running normally. FPS capture needs it; click again and choose "Yes".' };
-    }
-    setTimeout(() => app.quit(), 300);
-    return { ok: true, message: 'Reopening TWECD as administrator...' };
-  });
+  handle(IPC.relaunchAdmin, null, () => relaunchAsAdmin());
 
   handle(IPC.scan, null, async (_a, e) => {
     if (busy.scan) throw new Error('A scan is already running');
@@ -373,7 +361,28 @@ function registerIpc() {
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(() => {
+/** Reopens TWECD elevated (UAC). The elevated copy gets --twecd-elevated so it never asks again in a loop. */
+async function relaunchAsAdmin(): Promise<{ ok: boolean; message: string }> {
+  if (!isWin || !app.isPackaged) return { ok: false, message: 'Only available in the installed Windows app.' };
+  // Free the single-instance lock first, otherwise the elevated copy sees this one and exits immediately.
+  app.releaseSingleInstanceLock();
+  const exe = process.execPath.replace(/'/g, "''");
+  // Waits for the UAC answer: exit 0 = elevated copy started, 1 = user clicked "No".
+  const r = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', `try { Start-Process -FilePath '${exe}' -ArgumentList '--twecd-elevated' -Verb RunAs -ErrorAction Stop; exit 0 } catch { exit 1 }`], 120000);
+  if (r.code !== 0) {
+    app.requestSingleInstanceLock();
+    return { ok: false, message: 'Administrator permission was not given, so TWECD keeps running normally. FPS capture needs it; click again and choose "Yes".' };
+  }
+  setTimeout(() => app.quit(), 300);
+  return { ok: true, message: 'Reopening TWECD as administrator...' };
+}
+
+app.whenReady().then(async () => {
+  // FPS capture needs administrator rights: start elevated automatically (once; "No" in UAC keeps it running normally).
+  if (isWin && app.isPackaged && settings.alwaysAdmin && !process.argv.includes('--twecd-elevated')) {
+    const admin = await isAdmin().catch(() => true);
+    if (!admin && (await relaunchAsAdmin()).ok) return;
+  }
   registerIpc();
   createWindow();
   hub.start();

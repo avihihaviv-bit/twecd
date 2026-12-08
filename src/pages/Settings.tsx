@@ -46,6 +46,11 @@ export default function Settings() {
               <div className="flex items-center gap-2"><span className="label w-40">Update interval</span>
                 {[500, 1000, 2000].map((v) => <button key={v} onClick={() => patch({ monitorIntervalMs: v })} className={`chip border ${s.monitorIntervalMs === v ? 'border-neon/50 text-neon' : 'border-line text-muted'}`}>{v / 1000}s</button>)}
               </div>
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neon/30 bg-neon/[0.04] p-3">
+                <input id="always-admin" type="checkbox" className="mt-1 accent-[#39FF14]" checked={s.alwaysAdmin} onChange={(e) => patch({ alwaysAdmin: e.target.checked })} />
+                <span><b className="text-white">Always start as administrator</b> (recommended)
+                  <span className="block text-xs text-muted">FPS, 1% lows, benchmarks and every Experiments Lab test need administrator rights (Windows frame capture). Windows asks once per start; "No" keeps TWECD running without FPS measurement.</span></span>
+              </label>
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-purple/30 bg-purple/[0.05] p-3">
                 <input id="record-matches" type="checkbox" className="mt-1 accent-[#B44CFF]" checked={s.recordMatches} onChange={(e) => patch({ recordMatches: e.target.checked })} />
                 <span><b className="text-white">Record every match</b> (FPS analysis, bottleneck report, auto-lock, Tuner)

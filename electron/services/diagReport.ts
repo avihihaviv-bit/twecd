@@ -16,7 +16,7 @@ export function buildReport(i: ReportInput, home = ''): string {
   L.push(`TWECD REPORT v${i.version}  ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
   L.push('', '== PC ==');
   L.push(`CPU: ${s?.cpu.model ?? '-'} (${s?.cpu.logicalCores ?? '-'} threads)  GPU: ${s?.gpu.name ?? '-'} driver ${s?.gpu.driver ?? '-'}`);
-  L.push(`RAM: ${s ? Math.round(s.ram.totalMB / 1024) : '-'} GB @ ${s?.ram.modules[0]?.speedMHz ?? '-'} MT/s  XMP: ${i.bios?.xmp ?? '-'}  ReBAR: ${i.bios?.rebar ?? '-'}  BIOS: ${i.bios?.biosVersion ?? '-'} ${i.bios?.biosDate ?? ''}`);
+  L.push(`RAM: ${s ? Math.round(s.ram.totalMB / 1024) : '-'} GB @ ${s?.ram.modules[0]?.speedMHz ?? '-'} MT/s  XMP: ${i.bios?.xmp ?? '-'}  ReBAR: ${i.bios?.rebar ?? '-'}  BIOS: ${i.bios?.biosVersion ?? '-'} ${i.bios?.biosDate ?? ''}  microcode: ${i.bios?.microcode ? '0x' + i.bios.microcode.toString(16).toUpperCase() : '-'}`);
   L.push(`Display: ${s?.display?.currentHz ?? '-'} Hz  Admin: ${s?.isAdmin ?? '-'}  PresentMon: ${s?.presentMon.available ?? '-'}`);
   L.push(`Power plan: ${i.powerPlan ?? '-'}  HAGS: ${i.hags ?? '-'}`);
   L.push('', '== TWECD STATE ==');

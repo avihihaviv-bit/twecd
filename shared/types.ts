@@ -254,6 +254,7 @@ export interface Settings {
   expKeep: ExpId[]; // proven software experiments re-applied on every Fortnite launch
   recordMatches: boolean; // PresentMon capture during normal play (off by default: it costs CPU)
   autoProfileChosen: boolean; // false = the user never picked a profile, so Auto Mode keeps their own settings
+  alwaysAdmin: boolean; // start elevated so FPS capture (PresentMon) works
   goals: FpsGoal[]; // the user's FPS targets: compared only against real benchmarks
   settingsVersion: number;
 }
