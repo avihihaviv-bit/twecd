@@ -215,7 +215,7 @@ export interface SessionSummary {
 }
 
 // ---------- Benchmark ----------
-export interface BenchmarkRequest { label: string; durationSec: number; pingHost: string; scenario?: BenchScenario }
+export interface BenchmarkRequest { label: string; durationSec: number; pingHost: string; scenario?: BenchScenario; startDelaySec?: number }
 export interface BenchmarkResult {
   id: string; label: string; ts: number; durationSec: number; fortniteRunning: boolean; profile: string | null;
   maxFps: number | null; minFps: number | null; jitter: number | null; loads: LoadProfileStats[];
@@ -235,7 +235,7 @@ export interface GoalEval { goal: FpsGoal; status: 'met' | 'close' | 'not-met' |
 export interface StabilityReport { available: boolean; days: number; whea: { count: number; last: number | null }; fortniteCrashes: { count: number; last: number | null }; unexpectedShutdowns: { count: number; last: number | null }; verdict: 'ok' | 'warn' | 'bad' | 'unknown'; message: string }
 export interface LaunchArg { arg: string; status: 'harmful' | 'obsolete' | 'ok' | 'unknown'; why: string }
 export interface LaunchArgsReport { found: boolean; path: string | null; raw: string; args: LaunchArg[]; message: string }
-export interface BenchmarkProgress { elapsedSec: number; durationSec: number }
+export interface BenchmarkProgress { elapsedSec: number; durationSec: number; countdown?: number }
 
 export interface Settings {
   presentMonPath: string | null;
@@ -295,4 +295,4 @@ export interface ExpDef {
 export interface ExpRun { avgFps: number; low1: number; low01: number | null; stdMs: number | null; pingMs?: number | null; jitterMs?: number | null }
 export interface ExpVerdict { status: 'improved' | 'worse' | 'same' | 'insufficient'; avgGainPct: number | null; low1GainPct: number | null; detail: string }
 export interface ExpState { id: ExpId; a: ExpRun[]; b: ExpRun[]; verdict: ExpVerdict | null; applied: boolean; kept: boolean; updatedAt: number | null; note?: string | null; restored?: boolean }
-export interface ExpProgress { id: ExpId; phase: 'A' | 'B'; run: number; runs: number; elapsedSec: number; durationSec: number }
+export interface ExpProgress { id: ExpId; phase: 'A' | 'B'; run: number; runs: number; elapsedSec: number; durationSec: number; countdown?: number }

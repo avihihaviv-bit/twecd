@@ -48,7 +48,7 @@ export default function Benchmark({ embedded }: { embedded?: boolean }) {
 
   const run = async (label: string) => {
     setRunning(label); setErr(null); setProg({ elapsedSec: 0, durationSec: dur });
-    try { await api().benchRun({ label, durationSec: dur, pingHost: '1.1.1.1', scenario }); setBenchDoneAt(Date.now()); const l = await api().benchList(); setList(l); setA(l[1]?.id ?? ''); setB(l[0]?.id ?? ''); }
+    try { await api().benchRun({ label, durationSec: dur, pingHost: '1.1.1.1', scenario, startDelaySec: 10 }); setBenchDoneAt(Date.now()); const l = await api().benchList(); setList(l); setA(l[1]?.id ?? ''); setB(l[0]?.id ?? ''); }
     catch (e) { setErr(errMsg(e)); } finally { setRunning(null); setProg(null); }
   };
   const A = useMemo(() => list.find((r) => r.id === aId) ?? list.find((r) => r.label === 'Before') ?? list[1], [list, aId]);
@@ -78,7 +78,7 @@ export default function Benchmark({ embedded }: { embedded?: boolean }) {
             <button className="btn-primary py-3" disabled={!!running} onClick={() => run('After')}>{running === 'After' ? <Loader2 size={16} className="animate-spin" /> : <Timer size={16} />} AFTER</button>
             <button className="btn-ghost col-span-2" disabled={!!running} onClick={() => run('Profile test')}>{running === 'Profile test' ? <Loader2 size={16} className="animate-spin" /> : <Timer size={16} />} BENCHMARK CURRENT PROFILE</button>
           </div>
-          {prog && <div className="mt-4"><div className="mb-1 flex justify-between text-xs text-muted"><span>Recording...</span><span className="num">{prog.elapsedSec}/{prog.durationSec}s</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full bg-neon transition-all" style={{ width: `${(prog.elapsedSec / prog.durationSec) * 100}%` }} /></div></div>}
+          {prog && <div className="mt-4"><div className="mb-1 flex justify-between text-xs text-muted"><span>{prog.countdown ? <b className="text-warn">Go back to Fortnite NOW: recording starts in {prog.countdown} s (beep = start and end)</b> : 'Recording... stay in the game until the second beep'}</span><span className="num">{prog.elapsedSec}/{prog.durationSec}s</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full bg-neon transition-all" style={{ width: `${(prog.elapsedSec / prog.durationSec) * 100}%` }} /></div></div>}
           {err && <div className="mt-3 text-sm text-bad">{err}</div>}
         </Card>
 

@@ -162,7 +162,7 @@ export default function Experiments() {
                   {!!(st?.a.length || st?.b.length) && <button className="text-xs text-muted hover:text-white" onClick={() => reset(d.id)}><RotateCcw size={11} className="mr-1 inline" />Reset</button>}
                 </div>
               </div>
-              {busy && prog && <div className="mt-3"><div className="mb-1 flex justify-between text-xs text-muted"><span>Phase {prog.phase}: run {prog.run}/{prog.runs}. Keep standing in the same spot.</span><span className="num">{prog.elapsedSec}/{prog.durationSec}s</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full bg-gradient-to-r from-purple to-neon transition-all" style={{ width: `${(((prog.run - 1) * prog.durationSec + prog.elapsedSec) / (prog.runs * prog.durationSec)) * 100}%` }} /></div></div>}
+              {busy && prog && <div className="mt-3"><div className="mb-1 flex justify-between text-xs text-muted"><span>{prog.countdown ? <b className="text-warn">Go back to Fortnite NOW (same spot): measuring starts in {prog.countdown} s. A beep marks each run.</b> : <>Phase {prog.phase}: run {prog.run}/{prog.runs}. Keep standing in the same spot.</>}</span><span className="num">{prog.elapsedSec}/{prog.durationSec}s</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full bg-gradient-to-r from-purple to-neon transition-all" style={{ width: `${(((prog.run - 1) * prog.durationSec + prog.elapsedSec) / (prog.runs * prog.durationSec)) * 100}%` }} /></div></div>}
               {!fnRunning && !st?.a.length && <div className="mt-2 text-xs text-warn">Start Fortnite first. Nothing is measured without the game running.</div>}
 
               {v && (

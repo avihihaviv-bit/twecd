@@ -213,6 +213,9 @@ interface Saved { states: Partial<Record<ExpId, ExpState>>; originals: Partial<R
 
 export class ExperimentsLab {
   private busy = false;
+  /** Sound cue at the start/end of each measured run (the player is in the game, not looking at TWECD). */
+  cue: (() => void) | undefined;
+  startDelaySec = 10;
   constructor(
     private store: JsonStore<Saved>,
     private hub: MonitorHub,
@@ -286,7 +289,7 @@ export class ExperimentsLab {
   private async measure(id: ExpId, phase: 'A' | 'B', onProgress: (p: ExpProgress) => void, runs: number, seconds: number): Promise<ExpRun[]> {
     const results: ExpRun[] = [];
     for (let i = 0; i < runs; i++) {
-      const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1' }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec }));
+      const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1', startDelaySec: i === 0 ? this.startDelaySec : 0 }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec, countdown: p.countdown }), this.cue);
       this.saveBench(r);
       if (r.avgFps === null || r.low1 === null) throw new Error('FPS was not measured. Open TWECD as administrator (FPS capture) and keep Fortnite running.');
       results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs, pingMs: r.pingAvg ?? null, jitterMs: r.jitter ?? null });
@@ -409,7 +412,7 @@ export class ExperimentsLab {
       }
       const results: ExpRun[] = [];
       for (let i = 0; i < runs; i++) {
-        const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1' }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec }));
+        const r = await runBenchmark({ label: `exp:${id}:${phase}`, durationSec: seconds, pingHost: '1.1.1.1', scenario: '1v1', startDelaySec: i === 0 ? this.startDelaySec : 0 }, this.hub, (p) => onProgress({ id, phase, run: i + 1, runs, elapsedSec: p.elapsedSec, durationSec: p.durationSec, countdown: p.countdown }), this.cue);
         this.saveBench(r);
         if (r.avgFps === null || r.low1 === null) throw new Error('FPS was not measured. Open TWECD as administrator (FPS capture) and keep Fortnite running.');
         results.push({ avgFps: r.avgFps, low1: r.low1, low01: r.low01 ?? null, stdMs: r.frameTimeStdMs, pingMs: r.pingAvg ?? null, jitterMs: r.jitter ?? null });

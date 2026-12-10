@@ -7,7 +7,10 @@ import { loadProfiles, type Tick } from './sessionAnalysis';
 import { currentProfile } from './fortniteFiles';
 
 /** Records REAL metrics for a fixed duration. FPS fields stay null if no frames were captured. */
-export async function runBenchmark(req: BenchmarkRequest, hub: MonitorHub, onProgress: (p: BenchmarkProgress) => void): Promise<BenchmarkResult> {
+export async function runBenchmark(req: BenchmarkRequest, hub: MonitorHub, onProgress: (p: BenchmarkProgress) => void, cue?: () => void): Promise<BenchmarkResult> {
+  // Countdown so the player can switch back to Fortnite: a minimized fullscreen game renders no frames.
+  for (let n = req.startDelaySec ?? 0; n > 0; n--) { onProgress({ elapsedSec: 0, durationSec: req.durationSec, countdown: n }); await new Promise((r) => setTimeout(r, 1000)); }
+  cue?.();
   const samples: LiveMetrics[] = [];
   const start = Date.now();
   hub.pm.startRecording();
@@ -15,6 +18,7 @@ export async function runBenchmark(req: BenchmarkRequest, hub: MonitorHub, onPro
   const ping = pingSeries({ label: 'Benchmark', host: req.pingHost }, Math.max(5, Math.floor(req.durationSec)));
   await new Promise((r) => setTimeout(r, req.durationSec * 1000));
   release();
+  cue?.();
   const frames = hub.pm.stopRecording();
   const net = await ping;
   const stats = computeFrameStats(frames);

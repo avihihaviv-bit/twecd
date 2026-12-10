@@ -32,6 +32,7 @@ export function buildReport(i: ReportInput, home = ''): string {
   L.push(`Launch args: ${i.launch?.found ? (i.launch.raw || 'none') : 'not checked'}`);
   L.push('', '== LIVE NOW ==');
   const lv = i.live;
+  if (lv?.fortnite.running && !lv.fps) L.push('(Fortnite is minimized while you look at TWECD, so it renders no frames: FPS is measured only while the game is on screen. See LAST MATCH / BENCHMARKS.)');
   L.push(lv ? `Fortnite: ${lv.fortnite.running}  FPS: ${r0(lv.fps?.fps)}  1%: ${r0(lv.fps?.low1)}  CPU ${r0(lv.cpu.usage)}% max core ${r0(Math.max(0, ...lv.cpu.perCore))}%  clock ${r0(lv.cpu.effectiveClockMHz)} MHz  temp ${r0(lv.cpu.tempC)}C  GPU ${r0(lv.gpu?.usage)}% ${r0(lv.gpu?.tempC)}C ${r0(lv.gpu?.clockMHz)} MHz  RAM ${r0(lv.ram.percent)}%${lv.hw ? `  pkg ${r0(lv.hw.packagePower)} W PL1 ${r0(lv.hw.pl1)} PL2 ${r0(lv.hw.pl2)} thermal-thr ${r0(lv.hw.thermalThrottle)} power-thr ${r0(lv.hw.powerThrottle)}` : ''}` : 'no data');
   L.push('', '== LAST MATCH ==');
   const se = i.session;

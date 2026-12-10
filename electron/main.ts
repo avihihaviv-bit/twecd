@@ -117,6 +117,7 @@ const lab = new ExperimentsLab(
   (a, d) => optimizer.note(a, d),
   optimizer,
 );
+lab.cue = () => shell.beep();
 autoMode = new AutoMode(optimizer, () => settings, () => hub.latest?.fortnite.running ?? false, () => hub.getSession().last, path.join(ud(), 'fortnite-backup'), (s) => win?.webContents.send(IPC.autoStatus, s), () => staticInfo?.display?.currentHz ?? null, () => lab.harmful());
 
 /** Auto-Boost: when Fortnite starts, close ONLY the apps the user ticked in Settings (never system or anti-cheat). */
@@ -314,7 +315,7 @@ function registerIpc() {
     if (busy.bench) throw new Error('A benchmark is already running');
     busy.bench = true;
     try {
-      const r = await runBenchmark(req, hub, (p) => e.sender.send(IPC.benchProgress, p));
+      const r = await runBenchmark(req, hub, (p) => e.sender.send(IPC.benchProgress, p), () => shell.beep());
       r.conditions = await benchConditions({ driver: staticInfo?.gpu.driver ?? null, displayHz: staticInfo?.display?.currentHz ?? null, admin: staticInfo?.isAdmin ?? null, appVersion: app.getVersion() }).catch(() => null);
       const s = benchStore.read(); s.results.unshift(r); s.results = s.results.slice(0, 50); benchStore.write(s);
       return r;
