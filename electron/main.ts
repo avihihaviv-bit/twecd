@@ -303,7 +303,7 @@ function registerIpc() {
     let fortnite = null; try { fortnite = readFortniteConfig(); } catch { /* none */ }
     const text = buildReport({
       version: app.getVersion(), info: staticInfo, settings, restorable: optimizer.restorable(), fortnite, hags: cond?.hags ?? null, powerPlan: cond?.powerPlan ?? null,
-      bios, stability, launch: launchArgsReport(), live: hub.latest, session: hub.getSession().last ?? hub.getSession().current, benches: benchStore.read().results, harmful: lab.harmful(),
+      bios, stability, launch: launchArgsReport(), live: hub.latest, session: hub.getSession().current ?? hub.getSession().last, benches: benchStore.read().results, harmful: lab.harmful(),
     }, app.getPath('home'));
     clipboard.writeText(text);
     let file: string | null = path.join(app.getPath('desktop'), 'TWECD-report.txt');

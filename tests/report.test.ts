@@ -18,5 +18,6 @@ describe('Support report', () => {
     const t = buildReport({ ...base, launch: { found: true, path: null, raw: '-connect 10.0.0.5 C:\\Users\\Avi\\x', args: [], message: '' } }, 'C:\\Users\\Avi');
     expect(t).not.toMatch(/Avi/); expect(t).not.toMatch(/10\.0\.0\.5/); expect(t).toMatch(/<ip>/);
   });
-  it('says plainly when nothing was measured', () => expect(buildReport(base)).toMatch(/no measured match/));
+  it('says plainly when nothing was measured', () => expect(buildReport(base)).toMatch(/no match recorded yet/));
+  it('separates "no FPS captured" from "no match"', () => expect(buildReport({ ...base, session: { durationSec: 600, endedAt: null, avgFps: null, fpsSamples: 0 } as never })).toMatch(/match in progress: 10 min, 0 FPS samples: no FPS was captured/));
 });
