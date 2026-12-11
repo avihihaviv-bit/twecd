@@ -40,7 +40,7 @@ export function GoalsCard({ onBenchmark }: { onBenchmark?: () => void }) {
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-        <span>Targets, not promises. "Stable" = 1% low at least {Math.round(STABLE_LOW_RATIO * 100)}% of the target and stability score at least {STABLE_SCORE}. Empty 1v1 goal uses the "1v1" benchmark scenario (stand still); peaks use "Build Fight".</span>
+        <span>Targets, not promises. "Stable" = 1% low at least {Math.round(STABLE_LOW_RATIO * 100)}% of the target and stability score at least {STABLE_SCORE}. 1v1 alone uses the "1v1" benchmark scenario; 1v1v1 / Reload uses "Reload"; Battle Royale uses "Battle Royale".</span>
         {onBenchmark && <button className="btn-ghost !py-1.5 text-xs" onClick={onBenchmark}>Run a benchmark</button>}
       </div>
     </Card>

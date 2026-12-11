@@ -2,9 +2,9 @@ import type { BenchConditions, BenchmarkResult, FpsGoal, GoalEval, LaunchArg, St
 
 // ---------------- FPS goals: compared only against REAL benchmark runs ----------------
 export const DEFAULT_GOALS: FpsGoal[] = [
-  { id: 'empty-1v1', label: 'Empty Creative 1v1: 650 FPS stable', scenario: '1v1', kind: 'avg', target: 650, stable: true },
-  { id: 'br', label: 'Battle Royale: 400 FPS', scenario: 'battle-royale', kind: 'avg', target: 400, stable: false },
-  { id: 'fight-peak', label: '1v1 build fights: 800+ FPS peaks', scenario: 'build-fight', kind: 'peak', target: 800, stable: false },
+  { id: 'empty-1v1', label: '1v1 alone: 800 FPS stable', scenario: '1v1', kind: 'avg', target: 800, stable: true },
+  { id: 'br', label: 'Battle Royale: 500 FPS stable', scenario: 'battle-royale', kind: 'avg', target: 500, stable: true },
+  { id: 'reload', label: '1v1v1 / Reload: 500-600 FPS stable', scenario: 'reload', kind: 'avg', target: 500, stable: true },
 ];
 
 /** "Stable" = 1% low at least 75% of the target AND stability score at least 80. */

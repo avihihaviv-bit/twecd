@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoProfileChosen: false,
   goals: DEFAULT_GOALS,
   alwaysAdmin: true,
-  settingsVersion: 2,
+  settingsVersion: 3,
   netTargets: [
     { label: 'Cloudflare DNS', host: '1.1.1.1' },
     { label: 'Google DNS', host: '8.8.8.8' },
@@ -77,8 +77,10 @@ let settings = migrateSettings(settingsStore.read());
 function migrateSettings(s: Settings): Settings {
   // Check the raw file: read() fills missing fields from DEFAULT_SETTINGS, which already carry the new version.
   const raw = settingsStore.readRaw() as Partial<Settings> | null;
-  if (!raw || (raw.settingsVersion ?? 1) >= 2) return s;
-  const m: Settings = { ...s, autoLock: false, autoProfile: 'keep', autoProfileChosen: false, recordMatches: false, settingsVersion: 2 };
+  const v = raw?.settingsVersion ?? 1;
+  if (!raw || v >= 3) return s;
+  let m: Settings = { ...s, settingsVersion: 3, goals: DEFAULT_GOALS }; // v3: the user's own FPS goals
+  if (v < 2) m = { ...m, autoLock: false, autoProfile: 'keep', autoProfileChosen: false, recordMatches: false };
   try { settingsStore.write(m); } catch { /* keep in memory */ }
   return m;
 }

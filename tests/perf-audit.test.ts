@@ -11,7 +11,9 @@ const run = (o: Partial<BenchmarkResult>): BenchmarkResult => ({
   scenario: '1v1', avgFps: 600, low1: 450, frameTimeStdMs: null, stabilityScore: 85, avgCpu: 30, avgGpu: 60, avgRamMB: 0, avgVramMB: null,
   pingAvg: null, packetLossPct: null, pingHost: '', notes: [], conditions: cond(), ...o,
 });
-const [empty, br, peak] = DEFAULT_GOALS;
+const empty = { id: 'e', label: 'e', scenario: '1v1' as const, kind: 'avg' as const, target: 650, stable: true };
+const br = { id: 'b', label: 'b', scenario: 'battle-royale' as const, kind: 'avg' as const, target: 400, stable: false };
+const peak = { id: 'fight-peak', label: 'peaks', scenario: 'build-fight' as const, kind: 'peak' as const, target: 800, stable: false };
 
 describe('FPS goals use only real runs', () => {
   it('no run of that scenario -> not measured (no estimate)', () => {
@@ -33,6 +35,7 @@ describe('FPS goals use only real runs', () => {
     expect(e.measured).toBe(700); expect(e.status).toBe('not-met');
   });
   it('names a CPU limit when the GPU is waiting', () => expect(evaluateGoal(empty, [run({ avgGpu: 55 })]).limiter).toMatch(/CPU/));
+  it('default goals are the user\'s targets (800 / 500 / 500)', () => expect(DEFAULT_GOALS.map((g) => [g.scenario, g.target, g.stable])).toEqual([['1v1', 800, true], ['battle-royale', 500, true], ['reload', 500, true]]));
   it('goals are validated in settings', () => {
     expect(SettingsSchema.parse({ goals: DEFAULT_GOALS }).goals).toHaveLength(3);
     expect(() => SettingsSchema.parse({ goals: [{ ...empty, target: 5 }] })).toThrow();
