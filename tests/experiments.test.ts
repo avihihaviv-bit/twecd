@@ -107,3 +107,18 @@ describe('Auto Mode keeps the user\'s own Fortnite settings by default', () => {
     expect(st.failed.join(' ')).toMatch(/Fortnite profile/); // tried (file absent in the test environment)
   });
 });
+
+import { MonitorHub } from '../electron/services/monitor';
+describe('FPS capture keeps running for the whole match', () => {
+  it('restarts PresentMon when it exits mid-match (with a 15 s back-off)', async () => {
+    const hub = new MonitorHub({ intervalMs: () => 1000, trackWhileHidden: () => true, recordMatches: () => true, presentMonPath: () => null, pingHost: () => '1.1.1.1', baseClockMHz: () => null, emit: () => undefined, isDx12: () => false } as never);
+    const h = hub as unknown as { wantCapture: boolean; fortnite: { running: boolean; pid: number }; pm: { running: boolean; start: () => void; metrics: () => null }; tick: (e: boolean) => Promise<void>; pmRetryAt: number };
+    let starts = 0;
+    h.pm = { running: false, start: () => { starts++; }, stop: () => undefined, metrics: () => null, takeStutterCount: () => 0 } as never;
+    h.wantCapture = true; h.fortnite = { running: true, pid: 1234 } as never;
+    await h.tick(false); expect(starts).toBe(1);
+    await h.tick(false); expect(starts).toBe(1); // back-off
+    h.pmRetryAt = 0; await h.tick(false); expect(starts).toBe(2);
+    hub.shutdown();
+  });
+});

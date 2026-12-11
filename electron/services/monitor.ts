@@ -69,6 +69,8 @@ export class MonitorHub {
   private hw: LiveMetrics['hw'] = null;
   private hwAt = 0;
   private hwMissing = 0;
+  private pmRetryAt = 0;
+  pmRestarts = 0;
 
   constructor(private o: HubOptions) {
     this.pm = new PresentMonCapture(o.presentMonPath);
@@ -129,6 +131,12 @@ export class MonitorHub {
     const total = os.totalmem() / 1048576;
     const avail = os.freemem() / 1048576;
     const base = this.o.baseClockMHz();
+    // PresentMon can exit mid-match (ETW session lost, game window recreated): restart it instead of
+    // silently recording nothing until the next mode change. Backs off 15 s between attempts.
+    if (this.wantCapture && this.fortnite.running && !this.pm.running && Date.now() - this.pmRetryAt > 15000) {
+      this.pmRetryAt = Date.now(); this.pmRestarts++;
+      this.pm.start(FORTNITE_EXE);
+    }
     const fps = this.pm.metrics();
     const perf = this.agent.perfPct;
     // HWiNFO sensors (only if the user publishes them); checked every 3 s, backing off when absent.
