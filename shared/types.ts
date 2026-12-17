@@ -171,6 +171,7 @@ export interface ScanResult {
 
 export interface ApplyRequest { ids: OptimizationId[]; pids?: number[]; startupNames?: string[]; skipRestorePoint?: boolean }
 export type ApplyStatus = 'success' | 'failed' | 'unavailable' | 'skipped';
+export interface CrosshairState { path: string | null; found: boolean; running: boolean; auto: boolean }
 export interface BaselineResult { results: ApplyItemResult[]; settingsOff: string[] }
 export interface ApplyItemResult { id: OptimizationId; title: string; status: ApplyStatus; message: string; before?: string; after?: string; verified?: boolean | null }
 export interface ApplyResult { results: ApplyItemResult[]; backupSaved: boolean; restorePoint?: { ok: boolean; message: string } | null }
@@ -254,6 +255,8 @@ export interface Settings {
   expKeep: ExpId[]; // proven software experiments re-applied on every Fortnite launch
   recordMatches: boolean; // PresentMon capture during normal play (off by default: it costs CPU)
   autoProfileChosen: boolean; // false = the user never picked a profile, so Auto Mode keeps their own settings
+  crosshairPath: string | null; // chosen in a file dialog or found in Steam (never set by the page)
+  crosshairAuto: boolean; // start Crosshair X when Fortnite starts
   alwaysAdmin: boolean; // start elevated so FPS capture (PresentMon) works
   goals: FpsGoal[]; // the user's FPS targets: compared only against real benchmarks
   settingsVersion: number;

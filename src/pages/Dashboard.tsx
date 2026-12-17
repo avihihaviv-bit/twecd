@@ -14,6 +14,7 @@ import { GoalsCard } from '../components/PerfAudit';
 import { BaselineCard } from '../components/BaselineCard';
 import { FortniteCheckCard } from '../components/FortniteCheckCard';
 import { ReportCard } from '../components/ReportCard';
+import { CrosshairCard } from '../components/CrosshairCard';
 
 const STEP_LABELS: [ScanStep['id'], string][] = [
   ['cpu', 'Scan CPU'], ['gpu', 'Scan GPU & display'], ['vram', 'Scan VRAM'], ['ram', 'Scan RAM'], ['processes', 'Scan background apps'],
@@ -146,6 +147,7 @@ export default function Dashboard({ onLaunch, onBenchmark, onLab }: { onLaunch: 
         </div>
       </section>
 
+      <CrosshairCard />
       <ReportCard />
       <FortniteCheckCard />
       <BaselineCard onBenchmark={onBenchmark} onLab={onLab} />

@@ -28,6 +28,7 @@ import { xmpActive } from './services/winProbe';
 import { isWin, run } from './services/exec';
 import { runBaseline } from './services/baseline';
 import { buildReport } from './services/diagReport';
+import { findCrosshairX, isProcessRunning } from './services/crosshair';
 import { benchConditions, launchArgsReport, stabilityReport } from './services/perfAudit';
 import { DEFAULT_GOALS } from '../shared/perf';
 
@@ -50,6 +51,8 @@ const DEFAULT_SETTINGS: Settings = {
   autoProfileChosen: false,
   goals: DEFAULT_GOALS,
   alwaysAdmin: true,
+  crosshairPath: null,
+  crosshairAuto: false,
   settingsVersion: 3,
   netTargets: [
     { label: 'Cloudflare DNS', host: '1.1.1.1' },
@@ -94,6 +97,7 @@ const hub = new MonitorHub({
   emit: (m) => win?.webContents.send(IPC.metrics, m),
   onFortniteStart: (pid) => {
     void runAutoBoost();
+    if (settings.crosshairAuto) setTimeout(() => void launchCrosshair('Fortnite started'), 5000);
     // Proven + kept software experiments: re-apply once the game process has settled.
     if (settings.expKeep.length) setTimeout(() => void lab.applyKept(pid, settings.expKeep), 20000);
   },
@@ -300,6 +304,15 @@ function registerIpc() {
     };
   };
   handle(IPC.biosReport, null, biosReport);
+  handle(IPC.crosshairGet, null, () => crosshairState());
+  handle(IPC.crosshairLaunch, null, () => launchCrosshair('button'));
+  handle(IPC.crosshairPick, null, async () => {
+    if (win) {
+      const r = await dialog.showOpenDialog(win, { title: 'Select Crosshair X (the .exe file)', properties: ['openFile'], filters: [{ name: 'Program', extensions: ['exe'] }] });
+      if (!r.canceled && r.filePaths[0]) { settings = { ...settings, crosshairPath: r.filePaths[0] }; settingsStore.write(settings); }
+    }
+    return crosshairState();
+  });
   handle(IPC.diagReport, null, async () => {
     const [bios, stability, cond] = await Promise.all([biosReport().catch(() => null), stabilityReport(30).catch(() => null), benchConditions({ driver: null, displayHz: null, admin: null }).catch(() => null)]);
     let fortnite = null; try { fortnite = readFortniteConfig(); } catch { /* none */ }
@@ -364,6 +377,27 @@ function registerIpc() {
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+/** Crosshair X: the user's own overlay app. TWECD only starts it; it never touches Fortnite. */
+const crosshairExe = (): string | null => {
+  if (settings.crosshairPath && fs.existsSync(settings.crosshairPath)) return settings.crosshairPath;
+  const found = findCrosshairX();
+  if (found) { settings = { ...settings, crosshairPath: found }; settingsStore.write(settings); }
+  return found;
+};
+async function crosshairState() {
+  const p = crosshairExe();
+  return { path: p, found: !!p, running: p ? await isProcessRunning(p) : false, auto: settings.crosshairAuto };
+}
+async function launchCrosshair(why: string): Promise<{ ok: boolean; message: string }> {
+  const p = crosshairExe();
+  if (!p) return { ok: false, message: 'Crosshair X was not found. Click "Choose Crosshair X" and select its .exe.' };
+  if (await isProcessRunning(p)) return { ok: true, message: 'Crosshair X is already running.' };
+  const err = await shell.openPath(p);
+  if (err) return { ok: false, message: `Could not start Crosshair X: ${err}` };
+  optimizer.note('Crosshair X started', why);
+  return { ok: true, message: 'Crosshair X started.' };
+}
+
 /** Reopens TWECD elevated (UAC). The elevated copy gets --twecd-elevated so it never asks again in a loop. */
 async function relaunchAsAdmin(): Promise<{ ok: boolean; message: string }> {
   if (!isWin || !app.isPackaged) return { ok: false, message: 'Only available in the installed Windows app.' };

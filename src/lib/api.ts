@@ -1,4 +1,4 @@
-import type { BaselineResult, LaunchArgsReport, StabilityReport,
+import type { BaselineResult, CrosshairState, LaunchArgsReport, StabilityReport,
   ApplyItemResult, ApplyRequest, ApplyResult, BenchmarkProgress, BenchmarkRequest, BenchmarkResult, ChangeLogEntry,
   FortniteConfigReport, LiveMetrics, NetContext, NetProgress, NetTestRequest, NetTestResult, ProcessInfo, ScanResult,
   ScanStep, SessionSummary, Settings, StaticInfo, OptimizationId, AutoModeStatus, RegionResult, PingKiller, OptStatus, AdapterInfo, HwSensor, BufferbloatResult, BiosReport, RestorableItem, FortniteProfileId, FortniteProfileInfo, UpdateStatus,
@@ -56,6 +56,9 @@ export interface TwecdApi {
   stability(): Promise<StabilityReport>;
   baseline(): Promise<BaselineResult>;
   diagReport(): Promise<{ text: string; file: string | null }>;
+  crosshairGet(): Promise<CrosshairState>;
+  crosshairPick(): Promise<CrosshairState>;
+  crosshairLaunch(): Promise<{ ok: boolean; message: string }>;
   launchArgs(): Promise<LaunchArgsReport>;
   benchRun(req: BenchmarkRequest): Promise<BenchmarkResult>;
   onBenchProgress(cb: (p: BenchmarkProgress) => void): Off;
