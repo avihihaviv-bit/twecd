@@ -40,7 +40,7 @@ export function buildReport(i: ReportInput, home = ''): string {
   if (!se) L.push(`no match recorded yet (Record every match: ${i.settings.recordMatches ? 'on: play one match until the end' : 'off'})`);
   else if (se.avgFps === null) L.push(`${se.endedAt ? 'match' : 'match in progress'}: ${Math.round(se.durationSec / 60)} min, ${se.fpsSamples} FPS samples: no FPS was captured (see FPS capture status above)`);
   else {
-    L.push(`${Math.round(se.durationSec / 60)} min  avg ${r0(se.avgFps)}  1% ${r0(se.low1)}  max ${r0(se.maxFps)}  min ${r0(se.minFps)}  stability ${r0(se.stabilityScore)}`);
+    L.push(`${new Date(se.startedAt).toISOString().slice(0, 16).replace('T', ' ')}  ${Math.round(se.durationSec / 60)} min  avg ${r0(se.avgFps)}  1% ${r0(se.low1)}  max ${r0(se.maxFps)}  min ${r0(se.minFps)}  stability ${r0(se.stabilityScore)}`);
     for (const l of se.loads) L.push(`  ${l.label}: ${l.seconds}s avg ${r0(l.avgFps)} CPU ${r0(l.avgCpu)}% GPU ${r0(l.avgGpu)}%`);
     for (const d of se.diagnosis.slice(0, 3)) L.push(`  limit: ${d.title}${d.sharePct !== null ? ` (${Math.round(d.sharePct)}%)` : ''}`);
   }

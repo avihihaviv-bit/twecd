@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, screen, shell, type Ipc
 import fs from 'node:fs';
 import path from 'node:path';
 import { IPC } from '../shared/ipc';
-import type { BenchmarkResult, BiosReport, ChangeLogEntry, Settings, StaticInfo } from '../shared/types';
+import type { BenchmarkResult, BiosReport, ChangeLogEntry, SessionSummary, Settings, StaticInfo } from '../shared/types';
 import { ApplySchema, CapSchema, ExpIdSchema, ExpKeepSchema, ExpRunSchema, ProfileSchema, RestoreSchema, BenchSchema, ExternalSchema, NetTestSchema, SettingsSchema, VisibleSchema } from './validation';
 import { JsonStore } from './services/store';
 import { MonitorHub } from './services/monitor';
@@ -69,6 +69,7 @@ let busy = { scan: false, net: false, bench: false };
 
 const ud = () => app.getPath('userData');
 const settingsStore = new JsonStore<Settings>(ud(), 'settings.json', DEFAULT_SETTINGS);
+const lastSessionStore = new JsonStore<{ session: SessionSummary | null }>(ud(), 'last-match.json', { session: null });
 const benchStore = new JsonStore<{ results: BenchmarkResult[] }>(ud(), 'benchmarks.json', { results: [] });
 let settings = migrateSettings(settingsStore.read());
 
@@ -101,7 +102,12 @@ const hub = new MonitorHub({
     // Proven + kept software experiments: re-apply once the game process has settled.
     if (settings.expKeep.length) setTimeout(() => void lab.applyKept(pid, settings.expKeep), 20000);
   },
-  onFortniteStop: () => void autoMode.run('after match'),
+  onFortniteStop: () => {
+    // Keep the finished match on disk: the in-memory summary is lost when TWECD restarts.
+    const last = hub.getSession().last;
+    if (last && last.fpsSamples > 0) { try { lastSessionStore.write({ session: last }); } catch { /* keep in memory */ } }
+    void autoMode.run('after match');
+  },
   pingHost: () => settings.livePingHost,
   isDx12: () => isDx12(),
   recordMatches: () => settings.recordMatches,
@@ -422,6 +428,7 @@ app.whenReady().then(async () => {
   }
   registerIpc();
   createWindow();
+  hub.restoreLastSession(lastSessionStore.read().session);
   hub.start();
   if (settings.autoCheckUpdates) setTimeout(() => void updater.check(), 8000);
   if (settings.autoMode) setTimeout(() => void autoMode.run('startup'), 10000);

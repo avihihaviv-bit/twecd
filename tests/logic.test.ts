@@ -181,7 +181,7 @@ import { applyMaxFps } from '../electron/services/fortniteConfig';
 import { setDxFlag, dxFlagOn } from '../electron/services/windows';
 
 describe('Max FPS profile writer', () => {
-  const ini = '[/Script/FortniteGame.FortGameUserSettings]\r\nbUseVSync=True\r\nFrameRateLimit=144.000000\r\nFullscreenMode=1\r\nSomeOtherKey=Keep\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=1\r\nsg.ViewDistanceQuality=3\r\n\r\n[D3DRHIPreference]\r\nPreferredRHI=dx12\r\n';
+  const ini = '[/Script/FortniteGame.FortGameUserSettings]\r\nbUseVSync=True\r\nFrameRateLimit=144.000000\r\nFullscreenMode=2\r\nSomeOtherKey=Keep\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=1\r\nsg.ViewDistanceQuality=3\r\n\r\n[D3DRHIPreference]\r\nPreferredRHI=dx12\r\n';
   const r = applyMaxFps(ini);
   it('changes the slow settings and keeps everything else', () => {
     expect(r.text).toContain('bUseVSync=False');
@@ -251,4 +251,12 @@ describe('Stable FPS Lock', () => {
     expect(analyzeFortniteConfig(locked, 'x').settings.find((s) => s.key === 'FrameRateLimit')!.ok).toBe(true);
     expect(applyMaxFps('[/Script/FortniteGame.FortGameUserSettings]\nFrameRateLimit=60.000000\n').text).toContain('FrameRateLimit=0.000000');
   });
+});
+
+import { applyMaxFps as amf } from '../electron/services/fortniteConfig';
+describe('Window mode and Crosshair X', () => {
+  const g = '[/Script/FortniteGame.FortGameUserSettings]\nFullscreenMode=%s\nLastConfirmedFullscreenMode=%s\nPreferredFullscreenMode=%s\n';
+  const f = (v: string) => g.replace(/%s/g, v);
+  it('plain Windowed is switched to Fullscreen', () => expect(amf(f('2')).text).toContain('FullscreenMode=0'));
+  it('Windowed Fullscreen (needed for overlays) is left alone', () => expect(amf(f('1')).text).not.toMatch(/FullscreenMode=0/));
 });

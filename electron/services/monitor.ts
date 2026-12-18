@@ -249,6 +249,9 @@ export class MonitorHub {
     };
   }
 
+  /** Last finished match from disk, so a TWECD restart does not lose it. */
+  restoreLastSession(s: SessionSummary | null) { if (s && !this.lastSession) this.lastSession = s; }
+
   getSession(): { current: SessionSummary | null; last: SessionSummary | null } { return { current: this.session ? this.summary(this.session) : null, last: this.lastSession }; }
 
   shutdown() { this.stopTimers(); this.gpu.stop(); this.agent.stop(); this.pinger.stop(); this.pm.stop(); }

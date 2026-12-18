@@ -49,7 +49,8 @@ export function analyzeFortniteConfig(text: string, path: string): FortniteConfi
 
   const fm = get('FullscreenMode');
   const fmName = fm === null ? null : ['Fullscreen', 'Windowed Fullscreen', 'Windowed'][parseInt(fm, 10)] ?? fm;
-  add('FullscreenMode', 'Window Mode', fmName, 'Fullscreen', fm === '0', 'Exclusive fullscreen usually gives the most consistent frame pacing.');
+  add('FullscreenMode', 'Window Mode', fmName, 'Fullscreen or Windowed Fullscreen', fm === '0' || fm === '1',
+    'Plain "Windowed" is the slowest mode with the most latency. Fullscreen gives the most consistent frame pacing; Windowed Fullscreen is nearly as fast on Windows 11 (with optimizations for windowed games on) and is needed for overlays such as Crosshair X.');
 
   const rx = get('ResolutionSizeX'); const ry = get('ResolutionSizeY');
   add('Resolution', 'Resolution', rx && ry ? `${rx} x ${ry}` : null, 'Native monitor resolution', null, 'Keep native resolution; lower 3D Resolution instead if you are GPU-bound.');
@@ -101,9 +102,9 @@ export const MAX_FPS_PROFILE: Target[] = [
   { section: 'D3DRHIPreference', key: 'PreferredFeatureLevel', value: 'es31', label: 'Rendering Mode: Performance' },
   { section: GUS, key: 'FrameRateLimit', value: '0.000000', label: 'Frame Rate Limit: Unlimited' },
   { section: GUS, key: 'bUseVSync', value: 'False', label: 'VSync: Off' },
-  { section: GUS, key: 'FullscreenMode', value: '0', label: 'Window Mode: Fullscreen' },
-  { section: GUS, key: 'LastConfirmedFullscreenMode', value: '0', label: 'Window Mode: Fullscreen' },
-  { section: GUS, key: 'PreferredFullscreenMode', value: '0', label: 'Window Mode: Fullscreen' },
+  { section: GUS, key: 'FullscreenMode', value: '0', label: 'Window Mode: Fullscreen', onlyIfAbove: 1 },
+  { section: GUS, key: 'LastConfirmedFullscreenMode', value: '0', label: 'Window Mode: Fullscreen', onlyIfAbove: 1 },
+  { section: GUS, key: 'PreferredFullscreenMode', value: '0', label: 'Window Mode: Fullscreen', onlyIfAbove: 1 },
   { section: GUS, key: 'bMotionBlur', value: 'False', label: 'Motion Blur: Off' },
   { section: GUS, key: 'bRayTracing', value: 'False', label: 'Ray Tracing: Off' },
   { section: 'ScalabilityGroups', key: 'sg.ResolutionQuality', value: '100.000000', label: '3D Resolution: 100%' },
