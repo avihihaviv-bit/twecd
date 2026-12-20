@@ -48,7 +48,7 @@ export default function Benchmark({ embedded }: { embedded?: boolean }) {
 
   const run = async (label: string) => {
     setRunning(label); setErr(null); setProg({ elapsedSec: 0, durationSec: dur });
-    try { await api().benchRun({ label, durationSec: dur, pingHost: '1.1.1.1', scenario, startDelaySec: 10 }); setBenchDoneAt(Date.now()); const l = await api().benchList(); setList(l); setA(l[1]?.id ?? ''); setB(l[0]?.id ?? ''); }
+    try { const r = await api().benchRun({ label, durationSec: dur, pingHost: '1.1.1.1', scenario, startDelaySec: 10 }); if (r.avgFps !== null) setBenchDoneAt(Date.now()); else setErr(r.notes[0] ?? 'No FPS was measured. Fortnite must be running and on screen during the recording (go back to the game when the countdown starts).'); const l = await api().benchList(); setList(l); setA(l[1]?.id ?? ''); setB(l[0]?.id ?? ''); }
     catch (e) { setErr(errMsg(e)); } finally { setRunning(null); setProg(null); }
   };
   const A = useMemo(() => list.find((r) => r.id === aId) ?? list.find((r) => r.label === 'Before') ?? list[1], [list, aId]);
