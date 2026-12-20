@@ -19,7 +19,7 @@ export function CrosshairCard() {
       <Crosshair size={24} className="text-neon" />
       <div className="min-w-[240px] flex-1">
         <div className="flex items-center gap-2"><b className="text-white">CROSSHAIR X</b>{st && <Badge tone={st.running ? 'good' : st.found ? 'muted' : 'warn'}>{st.running ? 'RUNNING' : st.found ? 'READY' : 'NOT FOUND'}</Badge>}</div>
-        <div className="truncate text-xs text-muted" title={st?.path ?? ''}>{st?.path ?? 'Not found in Steam. Click "Choose" and select Crosshair X\'s .exe once.'}</div>
+        <div className="truncate text-xs text-muted" title={st?.path ?? ''}>{st?.path ?? 'Not found automatically. Click "Choose" once and select Crosshair X: its program, or the Crosshair X shortcut on your Desktop.'}</div>
         {msg && <div className={`mt-1 text-xs ${msg.ok ? 'text-neon2' : 'text-bad'}`}>{msg.text}</div>}
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="accent-[#39FF14]" checked={!!st?.auto} disabled={!st?.found} onChange={(e) => setAuto(e.target.checked)} />Start automatically with Fortnite</label>

@@ -17,3 +17,18 @@ describe('Crosshair X', () => {
     expect(() => SettingsSchema.parse({ crosshairPath: 'C:\\evil.exe' })).toThrow();
   });
 });
+
+import { parseStartApps, pickCrosshairShortcut } from '../electron/services/crosshair';
+describe('Crosshair X found however it was installed', () => {
+  it('Steam/Desktop shortcuts', () => {
+    expect(pickCrosshairShortcut(['Fortnite.url', 'Crosshair X.url', 'desktop.ini'])).toBe('Crosshair X.url');
+    expect(pickCrosshairShortcut(['CrosshairX.lnk'])).toBe('CrosshairX.lnk');
+    expect(pickCrosshairShortcut(['Uninstall Crosshair X.lnk'])).toBeNull();
+  });
+  it('Microsoft Store app id (single object or list from PowerShell)', () => {
+    expect(parseStartApps('{"Name":"Crosshair X","AppID":"CenterPoint.CrosshairX_abc!App"}')).toBe('CenterPoint.CrosshairX_abc!App');
+    expect(parseStartApps('[{"Name":"Other","AppID":"x"},{"Name":"Crosshair X","AppID":"A.B_1!App"}]')).toBe('A.B_1!App');
+    expect(parseStartApps('{"Name":"Crosshair X","AppID":"bad;rm -rf"}')).toBeNull();
+    expect(parseStartApps('')).toBeNull();
+  });
+});

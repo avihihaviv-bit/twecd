@@ -28,7 +28,8 @@ import { xmpActive } from './services/winProbe';
 import { isWin, run } from './services/exec';
 import { runBaseline } from './services/baseline';
 import { buildReport } from './services/diagReport';
-import { findCrosshairX, isProcessRunning } from './services/crosshair';
+import { spawn } from 'node:child_process';
+import { findCrosshairX, isCrosshairRunning } from './services/crosshair';
 import { benchConditions, launchArgsReport, stabilityReport } from './services/perfAudit';
 import { DEFAULT_GOALS } from '../shared/perf';
 
@@ -314,7 +315,7 @@ function registerIpc() {
   handle(IPC.crosshairLaunch, null, () => launchCrosshair('button'));
   handle(IPC.crosshairPick, null, async () => {
     if (win) {
-      const r = await dialog.showOpenDialog(win, { title: 'Select Crosshair X (the .exe file)', properties: ['openFile'], filters: [{ name: 'Program', extensions: ['exe'] }] });
+      const r = await dialog.showOpenDialog(win, { title: 'Select Crosshair X (its program or its Desktop shortcut)', properties: ['openFile'], filters: [{ name: 'Program or shortcut', extensions: ['exe', 'lnk', 'url'] }] });
       if (!r.canceled && r.filePaths[0]) { settings = { ...settings, crosshairPath: r.filePaths[0] }; settingsStore.write(settings); }
     }
     return crosshairState();
@@ -384,22 +385,27 @@ function registerIpc() {
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 /** Crosshair X: the user's own overlay app. TWECD only starts it; it never touches Fortnite. */
-const crosshairExe = (): string | null => {
-  if (settings.crosshairPath && fs.existsSync(settings.crosshairPath)) return settings.crosshairPath;
-  const found = findCrosshairX();
+const crosshairExe = async (): Promise<string | null> => {
+  const p = settings.crosshairPath;
+  if (p && (p.startsWith('shell:AppsFolder\\') || fs.existsSync(p))) return p;
+  const found = await findCrosshairX();
   if (found) { settings = { ...settings, crosshairPath: found }; settingsStore.write(settings); }
   return found;
 };
 async function crosshairState() {
-  const p = crosshairExe();
-  return { path: p, found: !!p, running: p ? await isProcessRunning(p) : false, auto: settings.crosshairAuto };
+  const p = await crosshairExe();
+  return { path: p, found: !!p, running: await isCrosshairRunning(), auto: settings.crosshairAuto };
 }
 async function launchCrosshair(why: string): Promise<{ ok: boolean; message: string }> {
-  const p = crosshairExe();
-  if (!p) return { ok: false, message: 'Crosshair X was not found. Click "Choose Crosshair X" and select its .exe.' };
-  if (await isProcessRunning(p)) return { ok: true, message: 'Crosshair X is already running.' };
-  const err = await shell.openPath(p);
-  if (err) return { ok: false, message: `Could not start Crosshair X: ${err}` };
+  const p = await crosshairExe();
+  if (!p) return { ok: false, message: 'Crosshair X was not found. Click "Choose" and select Crosshair X (its program or its Desktop shortcut).' };
+  if (await isCrosshairRunning()) return { ok: true, message: 'Crosshair X is already running.' };
+  if (p.startsWith('shell:AppsFolder\\')) {
+    try { spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { return { ok: false, message: `Could not start Crosshair X: ${e}` }; }
+  } else {
+    const err = await shell.openPath(p);
+    if (err) return { ok: false, message: `Could not start Crosshair X: ${err}` };
+  }
   optimizer.note('Crosshair X started', why);
   return { ok: true, message: 'Crosshair X started.' };
 }
