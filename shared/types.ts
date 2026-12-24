@@ -213,6 +213,7 @@ export interface SessionSummary {
   maxFps: number | null; minFps: number | null; low1Session: number | null;
   loads: LoadProfileStats[];
   diagnosis: Diagnosis[];
+  topCpu?: { name: string; avgPct: number; maxPct: number }[]; // other processes using CPU during the match (sampled)
 }
 
 // ---------- Benchmark ----------

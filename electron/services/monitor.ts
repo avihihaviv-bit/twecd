@@ -39,7 +39,7 @@ export function decideMode(s: { visible: boolean; focused: boolean; fortniteRunn
   return s.fortniteRunning && s.trackWhileHidden ? 'game-light' : 'idle';
 }
 
-interface Session { startedAt: number; endedAt: number | null; ticks: Tick[]; drops: PerfDropEvent[]; dx12: boolean; bgAppsMB: number | null; lastBgCheck: number }
+interface Session { startedAt: number; endedAt: number | null; ticks: Tick[]; drops: PerfDropEvent[]; dx12: boolean; bgAppsMB: number | null; lastBgCheck: number; cpuByName: Map<string, { sum: number; max: number }>; cpuChecks: number; lastCpuCheck: number }
 
 const MAX_TICKS = 3600;
 
@@ -181,7 +181,7 @@ export class MonitorHub {
     try { if (this.fortnite.pid !== null) this.o.onFortniteStart?.(this.fortnite.pid); } catch { /* never block monitoring */ }
     this.pm.resetSession();
     let dx12 = false; try { dx12 = this.o.isDx12(); } catch { /* unknown */ }
-    this.session = { startedAt: Date.now(), endedAt: null, ticks: [], drops: [], dx12, bgAppsMB: null, lastBgCheck: 0 };
+    this.session = { startedAt: Date.now(), endedAt: null, ticks: [], drops: [], dx12, bgAppsMB: null, lastBgCheck: 0, cpuByName: new Map(), cpuChecks: 0, lastCpuCheck: Date.now() };
     this.applyMode();
   }
 
@@ -202,6 +202,11 @@ export class MonitorHub {
     if (Date.now() - s.lastBgCheck > 30000) {
       s.lastBgCheck = Date.now();
       void listProcesses(false).then((ps) => { s.bgAppsMB = ps.filter((p) => p.category === 'closable').reduce((a, p) => a + p.memMB, 0); }).catch(() => undefined);
+    }
+    // Which other processes use CPU during play: one 1 s snapshot every 2 minutes (cheap), only while FPS is captured.
+    if (m.fps && Date.now() - s.lastCpuCheck > 120000) {
+      s.lastCpuCheck = Date.now();
+      void listProcesses(true).then((ps) => { addCpuSnapshot(s.cpuByName, ps); s.cpuChecks++; }).catch(() => undefined);
     }
     const ping = this.pinger.takeSample();
     const stutters = this.pm.takeStutterCount();
@@ -245,6 +250,7 @@ export class MonitorHub {
       drops: [...s.drops],
       maxFps: t.length ? Math.max(...t.map((x) => x.fps)) : null, minFps: t.length ? Math.min(...t.map((x) => x.fps)) : null,
       low1Session: this.pm.sessionLow1(),
+      topCpu: topCpu(s.cpuByName, s.cpuChecks),
       loads: loadProfiles(t), diagnosis: diagnoseSession(t, { dx12: s.dx12, sessionStart: s.startedAt }),
     };
   }
@@ -274,4 +280,18 @@ export function likelyCause(m: LiveMetrics): string {
   if (maxCore >= 95 && (m.gpu?.usage ?? 100) < 85) return `CPU core at ${maxCore.toFixed(0)}% - CPU/main-thread bound`;
   if (m.net && (m.net.lossPct ?? 0) > 0 && m.net.latency === null) return 'Packet lost at the same moment - possible network hitch';
   return 'No single resource saturated (shader compilation, streaming or engine events are common causes)';
+}
+
+/** Adds one per-process CPU snapshot (Fortnite and the idle process excluded), grouped by name. */
+export function addCpuSnapshot(acc: Map<string, { sum: number; max: number }>, ps: { name: string; cpuPercent: number | null }[]) {
+  const byName = new Map<string, number>();
+  for (const p of ps) {
+    if (p.cpuPercent === null || /^(idle|system idle process|_total)(\.exe)?$/i.test(p.name) || /^fortnite/i.test(p.name)) continue;
+    byName.set(p.name, (byName.get(p.name) ?? 0) + p.cpuPercent);
+  }
+  for (const [n, v] of byName) { const a = acc.get(n) ?? { sum: 0, max: 0 }; a.sum += v; a.max = Math.max(a.max, v); acc.set(n, a); }
+}
+export function topCpu(acc: Map<string, { sum: number; max: number }>, checks: number, n = 8) {
+  if (!checks) return [];
+  return [...acc].map(([name, a]) => ({ name, avgPct: a.sum / checks, maxPct: a.max })).filter((x) => x.avgPct >= 0.5 || x.maxPct >= 3).sort((a, b) => b.avgPct - a.avgPct).slice(0, n);
 }

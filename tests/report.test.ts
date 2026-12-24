@@ -21,3 +21,20 @@ describe('Support report', () => {
   it('says plainly when nothing was measured', () => expect(buildReport(base)).toMatch(/no match recorded yet/));
   it('separates "no FPS captured" from "no match"', () => expect(buildReport({ ...base, session: { durationSec: 600, endedAt: null, avgFps: null, fpsSamples: 0 } as never })).toMatch(/match in progress: 10 min, 0 FPS samples: no FPS was captured/));
 });
+
+import { addCpuSnapshot, topCpu } from '../electron/services/monitor';
+describe('Who uses the CPU during a match', () => {
+  it('groups by name, ignores Fortnite and Idle, ranks by average', () => {
+    const acc = new Map();
+    addCpuSnapshot(acc, [{ name: 'FortniteClient-Win64-Shipping.exe', cpuPercent: 40 }, { name: 'Idle', cpuPercent: 20 }, { name: 'chrome.exe', cpuPercent: 6 }, { name: 'chrome.exe', cpuPercent: 4 }, { name: 'MsMpEng.exe', cpuPercent: 2 }]);
+    addCpuSnapshot(acc, [{ name: 'chrome.exe', cpuPercent: 2 }, { name: 'MsMpEng.exe', cpuPercent: 30 }]);
+    const t = topCpu(acc, 2);
+    expect(t.map((x) => x.name)).toEqual(['MsMpEng.exe', 'chrome.exe']);
+    expect(t[0]).toEqual({ name: 'MsMpEng.exe', avgPct: 16, maxPct: 30 });
+    expect(t[1].avgPct).toBe(6);
+  });
+  it('report lists them', () => {
+    const t = buildReport({ ...base, session: { startedAt: 0, durationSec: 600, endedAt: 1, avgFps: 255, low1: null, maxFps: 410, minFps: 1, stabilityScore: null, loads: [], diagnosis: [], fpsSamples: 900, topCpu: [{ name: 'MsMpEng.exe', avgPct: 16, maxPct: 30 }] } as never });
+    expect(t).toMatch(/MsMpEng\.exe 16\.0\/30/);
+  });
+});

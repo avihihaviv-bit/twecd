@@ -42,6 +42,11 @@ export function buildReport(i: ReportInput, home = ''): string {
   else {
     L.push(`${new Date(se.startedAt).toISOString().slice(0, 16).replace('T', ' ')}  ${Math.round(se.durationSec / 60)} min  avg ${r0(se.avgFps)}  1% ${r0(se.low1)}  max ${r0(se.maxFps)}  min ${r0(se.minFps)}  stability ${r0(se.stabilityScore)}`);
     for (const l of se.loads) L.push(`  ${l.label}: ${l.seconds}s avg ${r0(l.avgFps)} CPU ${r0(l.avgCpu)}% GPU ${r0(l.avgGpu)}%`);
+    const nl = se.loads.find((l) => l.id === 'normal'); const il = se.loads.find((l) => l.id === 'intense');
+    if (nl?.avgFps && il?.avgFps && il.avgFps < nl.avgFps * 0.5 && (il.avgGpu ?? 0) < (nl.avgGpu ?? 0) && (il.avgCpu ?? 0) < (nl.avgCpu ?? 0))
+      L.push('  stalls in fights: FPS falls while CPU AND GPU load also fall = the game is waiting (shader compiling, asset streaming from disk, or memory), not working harder');
+    if (se.topCpu?.length) L.push(`  other CPU use during the match (avg / max % of the whole CPU): ${se.topCpu.map((p) => `${p.name} ${p.avgPct.toFixed(1)}/${Math.round(p.maxPct)}`).join(', ')}`);
+    else L.push('  other CPU use: not sampled yet (needs TWECD v1.19.4+ and a match of 2+ minutes)');
     for (const d of se.diagnosis.slice(0, 3)) L.push(`  limit: ${d.title}${d.sharePct !== null ? ` (${Math.round(d.sharePct)}%)` : ''}`);
   }
   L.push('', '== BENCHMARKS (newest first) ==');
