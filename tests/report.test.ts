@@ -38,3 +38,13 @@ describe('Who uses the CPU during a match', () => {
     expect(t).toMatch(/MsMpEng\.exe 16\.0\/30/);
   });
 });
+
+import { findOverlays } from '../electron/services/windows';
+describe('Report: memory and background recorders', () => {
+  it('lists top memory by app and the recorders running', () => {
+    const procs = [{ name: 'chrome.exe', memMB: 3000 }, { name: 'chrome.exe', memMB: 2120 }, { name: 'MedalEncoder.exe', memMB: 400 }, { name: 'SteelSeriesCaptureSvc.exe', memMB: 300 }];
+    const t = buildReport({ ...base, procs, recorders: findOverlays(procs) });
+    expect(t).toMatch(/Top memory now: chrome\.exe 5\.0 GB/);
+    expect(t).toMatch(/Background recorders \/ overlays now: MedalEncoder\.exe, SteelSeriesCaptureSvc\.exe/);
+  });
+});

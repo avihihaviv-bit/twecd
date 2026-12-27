@@ -323,9 +323,10 @@ function registerIpc() {
   handle(IPC.diagReport, null, async () => {
     const [bios, stability, cond] = await Promise.all([biosReport().catch(() => null), stabilityReport(30).catch(() => null), benchConditions({ driver: null, displayHz: null, admin: null }).catch(() => null)]);
     let fortnite = null; try { fortnite = readFortniteConfig(); } catch { /* none */ }
+    const procs = await listProcesses(false).catch(() => []);
     const text = buildReport({
       version: app.getVersion(), info: staticInfo, settings, restorable: optimizer.restorable(), fortnite, hags: cond?.hags ?? null, powerPlan: cond?.powerPlan ?? null,
-      bios, stability, launch: launchArgsReport(), live: hub.latest, session: hub.getSession().current ?? hub.getSession().last, benches: benchStore.read().results, harmful: lab.harmful(),
+      bios, stability, launch: launchArgsReport(), live: hub.latest, session: hub.getSession().current ?? hub.getSession().last, benches: benchStore.read().results, harmful: lab.harmful(), procs, recorders: findOverlays(procs),
     }, app.getPath('home'));
     clipboard.writeText(text);
     let file: string | null = path.join(app.getPath('desktop'), 'TWECD-report.txt');

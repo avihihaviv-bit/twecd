@@ -5,6 +5,7 @@ export interface ReportInput {
   fortnite: FortniteConfigReport | null; hags: string | null; powerPlan: string | null;
   bios: BiosReport | null; stability: StabilityReport | null; launch: LaunchArgsReport | null;
   live: LiveMetrics | null; session: SessionSummary | null; benches: BenchmarkResult[]; harmful: string[];
+  procs?: { name: string; memMB: number }[]; recorders?: { name: string; advice: string }[];
 }
 
 const r0 = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '-' : String(Math.round(v)));
@@ -35,6 +36,13 @@ export function buildReport(i: ReportInput, home = ''): string {
   if (lv?.fortnite.running && !lv.fps) L.push('(Fortnite is minimized while you look at TWECD, so it renders no frames: FPS is measured only while the game is on screen. See LAST MATCH / BENCHMARKS.)');
   if (lv) L.push(`FPS capture status: ${lv.fpsStatus || '-'}`);
   L.push(lv ? `Fortnite: ${lv.fortnite.running}  FPS: ${r0(lv.fps?.fps)}  1%: ${r0(lv.fps?.low1)}  CPU ${r0(lv.cpu.usage)}% max core ${r0(Math.max(0, ...lv.cpu.perCore))}%  clock ${r0(lv.cpu.effectiveClockMHz)} MHz  temp ${r0(lv.cpu.tempC)}C  GPU ${r0(lv.gpu?.usage)}% ${r0(lv.gpu?.tempC)}C ${r0(lv.gpu?.clockMHz)} MHz  RAM ${r0(lv.ram.percent)}%${lv.hw ? `  pkg ${r0(lv.hw.packagePower)} W PL1 ${r0(lv.hw.pl1)} PL2 ${r0(lv.hw.pl2)} thermal-thr ${r0(lv.hw.thermalThrottle)} power-thr ${r0(lv.hw.powerThrottle)}` : ''}` : 'no data');
+  if (i.procs?.length) {
+    const mem = new Map<string, number>();
+    for (const p of i.procs) mem.set(p.name, (mem.get(p.name) ?? 0) + p.memMB);
+    const top = [...mem].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    L.push(`Top memory now: ${top.map(([n, mb]) => `${n} ${(mb / 1024).toFixed(1)} GB`).join(', ')}`);
+  }
+  L.push(`Background recorders / overlays now: ${i.recorders?.length ? i.recorders.map((r) => r.name).join(', ') : 'none'}`);
   L.push('', '== LAST MATCH ==');
   const se = i.session;
   if (!se) L.push(`no match recorded yet (Record every match: ${i.settings.recordMatches ? 'on: play one match until the end' : 'off'})`);

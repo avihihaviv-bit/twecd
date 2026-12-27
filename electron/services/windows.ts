@@ -379,6 +379,11 @@ const OVERLAYS: Record<string, string> = {
   'obs64.exe': 'OBS: replay buffer/recording encodes video continuously',
   'xboxgamebar.exe': 'Xbox Game Bar is open in the background',
   'gamebar.exe': 'Xbox Game Bar is open in the background',
+  'steelseriescapturesvc.exe': 'SteelSeries Moments: records gameplay in the background (SteelSeries GG > Moments > turn off auto-clipping/recording, or quit Moments)',
+  'steelseriesgg.exe': 'SteelSeries GG: if Moments is on it records gameplay; turn Moments off while playing',
+  'overwolf.exe': 'Overwolf: overlays and recording add CPU/GPU load in game',
+  'outplayed.exe': 'Outplayed: records gameplay in the background',
+  'insights capture.exe': 'Insights Capture: records gameplay in the background',
 };
 export function findOverlays(procs: { name: string }[]): { name: string; advice: string }[] {
   const seen = new Set<string>(); const out: { name: string; advice: string }[] = [];
